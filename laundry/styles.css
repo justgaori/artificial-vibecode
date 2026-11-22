@@ -33,9 +33,10 @@ body {
   line-height: 1.45;
 }
 
-button, input { font: inherit; color: inherit; }
+button, input, a, .btn { font: inherit; color: inherit; }
 button { cursor: pointer; }
-a { color: inherit; }
+a { color: inherit; text-decoration-skip-ink: auto; }
+
 
 .skip {
   position: absolute;
@@ -226,12 +227,30 @@ a { color: inherit; }
   border-radius: 14px;
   border: 0;
   padding: 0 16px;
-  font-weight: 750;
   width: 100%;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   text-align: center;
+  text-decoration: none;
+  font-family: Pretendard, "Malgun Gothic", "Apple SD Gothic Neo", sans-serif;
+  font-size: 16px;
+  font-weight: 750;
+  line-height: 1.45;
+  letter-spacing: normal;
+}
+.btn *,
+.btn *::before,
+.btn *::after {
+  font: inherit;
+  color: inherit;
+  text-decoration: none;
+}
+a.btn:link,
+a.btn:visited,
+a.btn:hover,
+a.btn:active,
+a.btn:focus {
   text-decoration: none;
 }
 .btn-primary { background: var(--teal); color: #fff; }

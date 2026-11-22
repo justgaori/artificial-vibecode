@@ -228,13 +228,20 @@ a { color: inherit; }
   padding: 0 16px;
   font-weight: 750;
   width: 100%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  text-decoration: none;
 }
 .btn-primary { background: var(--teal); color: #fff; }
+.btn-primary:hover { background: var(--teal-deep); }
 .btn-ghost {
   background: var(--card);
   color: var(--ink);
   border: 1px solid var(--line);
 }
+.btn-ghost:hover { background: var(--bg); }
 .btn-text {
   min-height: 44px;
   background: transparent;
@@ -243,14 +250,17 @@ a { color: inherit; }
   font-weight: 750;
   width: 100%;
 }
-.decision .btn-primary { background: #fff; color: var(--ink); }
+.btn-text:hover { color: var(--teal); }
+.decision .btn-primary { background: var(--card); color: var(--teal-deep); }
+.decision .btn-primary:hover { background: #efeae2; }
 .decision .btn-secondary {
   background: transparent;
   color: #fff;
   border: 1px solid rgba(255, 255, 255, 0.6);
 }
+.decision .btn-secondary:hover { background: rgba(255, 255, 255, 0.12); }
 .btn:active { transform: translateY(1px); }
-.btn:disabled { opacity: 0.55; cursor: default; }
+.btn:disabled { opacity: 0.55; cursor: default; pointer-events: none; }
 
 .banner, .strip, .note, .panel, .machine, .alert, .empty {
   background: var(--card);
@@ -273,17 +283,22 @@ a { color: inherit; }
 .note button { align-self: flex-end; }
 .note p, .banner p, .strip p { min-width: 0; }
 .banner p, .strip p, .note p { margin: 0; }
-.banner button, .note button, .strip a {
+.banner button, .note button, .strip a, .strip button {
   flex: none;
   min-height: 40px;
   border-radius: 999px;
   border: 1px solid var(--line);
-  background: #fff;
+  background: var(--card);
+  color: var(--ink);
   padding: 0 12px;
   font-weight: 750;
   text-decoration: none;
   display: inline-flex;
   align-items: center;
+  justify-content: center;
+}
+.banner button:hover, .note button:hover, .strip a:hover, .strip button:hover {
+  background: var(--bg);
 }
 
 .chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 12px; }
@@ -354,11 +369,13 @@ a { color: inherit; }
   min-height: 36px;
   border-radius: 999px;
   border: 1px solid var(--line);
-  background: #fff;
+  background: var(--card);
+  color: var(--ink);
   padding: 0 10px;
   font-size: 13px;
   font-weight: 750;
 }
+.mini:hover { background: var(--bg); }
 .bar {
   height: 4px;
   background: #ece5da;

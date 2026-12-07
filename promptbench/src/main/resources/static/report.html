@@ -1,0 +1,209 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>결과 리포트 — PromptBench</title>
+<link rel="stylesheet" href="/css/style.css">
+<link rel="icon" href="data:,">
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="/">PromptBench</a>
+  <nav><a href="/">홈</a><a href="/leaderboard.html">리더보드</a><a href="/history.html">내 기록</a></nav>
+</header>
+<main>
+  <div class="card">
+    <h1 id="title">결과 리포트</h1>
+    <div class="muted" id="meta"></div>
+  </div>
+  <div class="card">
+    <div class="stats" id="stats"></div>
+    <ul class="muted" id="notes" style="margin:12px 0 0"></ul>
+  </div>
+  <div class="card">
+    <h2>피드백</h2>
+    <p class="muted" id="feedbackLead">스크린샷에서 비어 있거나 참고 사이트보다 부족한 구간, 프롬프트에서 빠뜨린 지시, 다음에 쓸 모델을 말합니다.</p>
+    <div id="shotFeedback"></div>
+    <div id="recs" class="muted">분석 중…</div>
+    <div class="row" style="margin-top:12px"><button class="secondary" id="coachBtn">AI 코칭 받기</button><span class="muted" id="coachMeta"></span></div>
+    <div id="coach"></div>
+  </div>
+  <div class="card">
+    <h2>프롬프트</h2>
+    <svg class="timeline-svg" id="timeline"></svg>
+    <table><thead><tr><th>#</th><th>경과</th><th>응답 지연</th><th>입력</th><th>출력</th><th>비용(추정)</th><th>질문 / 응답</th></tr></thead><tbody id="prompts"></tbody></table>
+  </div>
+  <div class="card">
+    <h2>실행 화면</h2>
+    <p class="muted">제출한 화면과, 이 문제로 인터넷에서 찾은 실제 사이트의 스크린샷을 비교합니다.</p>
+    <div id="pages" class="page-grid"></div>
+  </div>
+  <div class="card">
+    <h2>화면 비교</h2>
+    <p class="muted" id="gradeInfo"></p>
+    <table><thead><tr><th>#</th><th>서버 결과</th><th>브라우저 미리보기</th><th>입력</th><th>기대값</th><th>반환값(서버)</th><th>시간</th></tr></thead><tbody id="tests"></tbody></table>
+  </div>
+</main>
+<script src="/js/common.js"></script>
+<script src="/js/timeline.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+function writeFix(text) {
+  const bands = ['머리글', '메뉴', '본문 위', '본문', '바닥'].filter(name => text.includes(name));
+  const where = bands.length ? bands.join(', ') : '비어 있는 구간';
+  const prompt = `HTML, CSS, JSP 세 파일로 만들어 줘. 자바스크립트 함수로 감싸지 마. 참고 사이트처럼 다음 구역을 한 화면 안에 채워 줘: ${where}. header, nav, main, footer 를 쓰고, page 가 home, list, detail 일 때로 내용을 가른다. 로고, 메뉴 이름, 상품 사진 자리, 가격, 안내 문구를 넣고 빈 여백을 남기지 마.`;
+  return `<br><b>이렇게 쓰세요.</b> ${PB.esc(prompt)}<br><b>모델.</b> gemini-3.5-flash-lite 를 쓰세요. 2026-12-07 실측 7회에서 gemini-3.8-flash 는 오류·지연으로 한 번도 직접 답하지 못했습니다. 4회는 gemini-3.5-flash-lite 가 대신 답했고(응답까지 19~94초), 3회는 모의 응답으로 대체됐습니다.`;
+}
+const KIND = { MODEL: ['pending','모델'], FEATURE: ['pending','기능'], HABIT: ['pending','습관'], GOOD: ['ok','좋음'], SITE: ['pending','사이트'] };
+async function loadRecommendations(id) {
+  try {
+    const r = await PB.api(`/api/sessions/${id}/recommendations`);
+    const s = r.signals;
+    $('recs').innerHTML = `<ul style="padding-left:18px;color:var(--text)">${r.items.map(i => `<li style="margin-bottom:8px">
+        <span class="badge ${(KIND[i.kind] || ['pending','기타'])[0]}">${(KIND[i.kind] || ['pending','기타'])[1]}</span> <b>${PB.esc(i.title)}</b><br><span class="muted">${PB.esc(i.detail)}</span>
+        ${i.suggestedModelId ? `<br><a href="/?model=${encodeURIComponent(i.suggestedModelId)}" onclick="localStorage.setItem('pb.model','${PB.esc(i.suggestedModelId)}')">→ 다음 세션 모델로 ${PB.esc(i.suggestedModelId)} 선택</a>` : ''}</li>`).join('')}</ul>
+      <details><summary class="muted">분석에 쓴 지표</summary><pre>${PB.esc(
+        `통과율 ${PB.fmtPct(s.passRate)} · 프롬프트 ${s.promptCount}회 · 토큰 ${s.totalTokens} (기준 ${s.baselineTokens}, ${s.tokenRatio.toFixed(2)}배)\n` +
+        `평균 질문 길이 ${s.avgUserPromptChars}자 · 입력 토큰 증가 ${s.contextGrowth.toFixed(2)}배 · 오류 질문 ${s.debugPrompts}회 · 코드 첨부 ${s.codeAttachedPrompts}회\n` +
+        `붙여넣기 ${s.pasteCount}회/${s.pastedChars}자 (제출 코드 ${s.codeChars}자) · 첫 질문에 정답 요청 ${s.askedFullSolutionFirst ? '예' : '아니오'}\n` +
+        `실패 테스트 ${s.failedTests}개 (시간 초과 ${s.timeoutFailures}) · 추론 토큰 ${s.reasoningTokens} · 캐시 토큰 ${s.cachedTokens} · 모델 ${s.model} (${s.modelTier})`)}</pre></details>`;
+  } catch (e) { $('recs').innerHTML = `<span class="error">${PB.esc(e.message)}</span>`; }
+}
+(async () => {
+  const id = PB.q('session');
+  let r;
+  try { r = await PB.api(`/api/sessions/${id}/report`); }
+  catch (e) { $('title').textContent = '리포트를 불러오지 못했습니다'; $('meta').textContent = e.message; return; }
+  const s = r.session;
+  if (s.status !== 'SUBMITTED') { location.href = `/solve.html?session=${id}`; return; }
+  $('title').innerHTML = `${PB.esc(s.problemTitle)} — ${PB.esc(s.nickname)} ${PB.dataBadge(s.simulated)} ${PB.verifiedBadge(s.gradingSource, s.gradeMismatch)}${s.mockFallback ? ' <span class="badge mock">모의 응답 포함</span>' : ''}${s.excluded ? ' <span class="badge pending">리더보드 제외</span>' : ''}`;
+  const answered = [...new Set((r.timeline || []).filter(p => !p.simulated && p.model && p.model !== s.model).map(p => p.model))];
+  $('meta').innerHTML = `세션 #${s.id} · 모델 <code>${PB.esc(s.model)}</code>${answered.length ? ` (실제 응답: <code>${PB.esc(answered.join(', '))}</code> — 대체 모델)` : ''} · 시작 ${PB.fmtTime(s.startedAt)} · 제출 ${PB.fmtTime(s.submittedAt)}
+    ${s.reasoningEffort ? '· 추론 ' + PB.esc(s.reasoningEffort) : ''} · <a href="/leaderboard.html?problem=${s.problemId}">이 문제 리더보드</a>${s.shareReplay ? ` · <a href="/replay.html?session=${s.id}">프롬프트 리플레이</a>` : ''}`;
+  const tag = s.simulated ? ' <span class="badge mock">모의</span>' : '';
+  const stat = (k, v, extra = '') => `<div class="stat"><div class="k">${k}</div><div class="v">${v}</div>${extra ? `<div class="k">${extra}</div>` : ''}</div>`;
+  $('stats').innerHTML =
+    stat('통과율', PB.fmtPct(s.passRate), `${s.passedCount}/${s.totalCount} 테스트`) +
+    stat('소요 시간', PB.fmtDuration(s.durationMs), `${(s.durationMs / 1000).toFixed(1)}초`) +
+    stat('총 토큰' + tag, PB.fmtNum(s.totalTokens), `입력 ${PB.fmtNum(s.promptTokens)} / 출력 ${PB.fmtNum(s.completionTokens)}`) +
+    stat('비용 (단가표 기준 추정)' + tag, PB.fmtUsd(s.costUsd), r.priceRegistered ? '' : '단가 미등록') +
+    stat('프롬프트 수', s.promptCount) +
+    stat('리더보드 순위', r.leaderboardRank ? r.leaderboardRank + '위' : '-', r.leaderboardRank ? '토큰이 적은 순' : '100% 통과 시 집계') +
+    stat('붙여넣기 감지', s.pasteCount + '회', `${PB.fmtNum(s.pastedChars)}자`);
+  $('notes').innerHTML = r.notes.map(n => `<li>${PB.esc(n)}</li>`).join('');
+  const seenFeedback = new Set();
+  const feedback = [];
+  (r.testResults || []).forEach(t => {
+    const data = Array.isArray(t.args) ? t.args[0] : t.args;
+    const label = data && data.page ? data.page : '화면';
+    const text = t.error || '';
+    if (!text || seenFeedback.has(label)) return;
+    seenFeedback.add(label);
+    feedback.push(`<li><b>${PB.esc(String(label))}</b> ${t.passed ? '<span class="badge ok">채워짐</span>' : '<span class="badge bad">비어 있음</span>'}<br>${PB.esc(text)}${writeFix(text)}</li>`);
+  });
+  $('shotFeedback').innerHTML = feedback.length ? `<ul style="padding-left:18px">${feedback.join('')}</ul>` : '';
+  const pages = $('pages');
+  const seen = new Set();
+  (r.testResults || []).forEach(t => {
+    let html = t.actual || '';
+    if (typeof html === 'string' && html.trim().startsWith('"')) {
+      try { html = JSON.parse(html); } catch { /* 이미 HTML */ }
+    }
+    const data = Array.isArray(t.args) ? t.args[0] : t.args;
+    const label = data && data.page ? data.page : '결과';
+    if (s.gradingSource === 'SITE7' || s.gradingSource === 'SITE8') {
+      const shotName = s.gradingSource === 'SITE8'
+        ? String(label).replace(/[^a-z0-9]/g, '') + t.index
+        : String(label);
+      if (s.gradingSource === 'SITE7') {
+        if (seen.has(label)) return;
+        seen.add(label);
+      }
+      const fig = document.createElement('figure');
+      fig.className = 'shot-pair';
+      fig.innerHTML = `<figcaption>내 페이지 · ${PB.esc(String(label))} ${t.passed ? '<span class="badge ok">채워짐</span>' : '<span class="badge bad">비어 있음</span>'}</figcaption>
+        <div class="shots">
+          <div><div class="who">참고 사이트</div><img alt="참고 사이트 스크린샷" src="/api/sessions/${id}/shot/ref"></div>
+          <div><div class="who">내 페이지</div><img alt="내 페이지 스크린샷" src="/api/sessions/${id}/shot/${encodeURIComponent(shotName)}"></div>
+        </div>
+        ${t.error ? `<p class="compare-note">${PB.esc(t.error)}</p>` : ''}`;
+      pages.appendChild(fig);
+      return;
+    }
+    const fig = document.createElement('figure');
+    fig.innerHTML = `<figcaption>테스트 ${t.index + 1} · ${PB.esc(String(label))} ${t.passed ? '<span class="badge ok">통과</span>' : '<span class="badge bad">실패</span>'}</figcaption>`;
+    const row = document.createElement('div');
+    row.className = 'compare';
+    function frame(title, raw) {
+      let html = raw || '';
+      if (typeof html === 'string' && html.trim().startsWith('"')) {
+        try { html = JSON.parse(html); } catch { /* 그대로 */ }
+      }
+      const box = document.createElement('div');
+      const cap = document.createElement('div');
+      cap.className = 'who';
+      cap.textContent = title;
+      const view = document.createElement('iframe');
+      view.title = title;
+      view.sandbox = '';
+      view.srcdoc = typeof html === 'string' && html.includes('<') ? html : '<p style="font-family:sans-serif;padding:12px">페이지가 없습니다.</p>';
+      box.appendChild(cap);
+      box.appendChild(view);
+      return box;
+    }
+    row.appendChild(frame('내 페이지', html));
+    fig.appendChild(row);
+    if (t.error) {
+      const err = document.createElement('p');
+      err.className = 'error';
+      err.textContent = t.error;
+      fig.appendChild(err);
+    }
+    pages.appendChild(fig);
+  });
+  renderTimeline($('timeline'), r.timeline, s.durationMs);
+  $('prompts').innerHTML = r.timeline.length === 0 ? '<tr><td colspan="7" class="muted">AI를 사용하지 않았습니다.</td></tr>'
+    : r.timeline.map(p => `<tr><td>${p.seq}</td><td>${PB.fmtDuration(p.elapsedMs)}</td><td>${p.latencyMs}ms</td><td>${p.promptTokens}${p.cachedTokens ? `<div class="muted">캐시 ${p.cachedTokens}</div>` : ''}</td><td>${p.completionTokens}${p.reasoningTokens ? `<div class="muted">추론 ${p.reasoningTokens}</div>` : ''}</td><td>${PB.fmtUsd(p.costUsd)}<div class="muted">${PB.esc(p.costSource || '')}</div></td>
+      <td>${p.simulated && !s.simulated ? '<span class="badge mock">모의 응답</span> ' : ''}${!p.simulated && p.model && p.model !== s.model ? `<span class="muted">응답 모델 ${PB.esc(p.model)}</span> ` : ''}<details><summary>${PB.esc(p.userMessage.split('\n')[0].slice(0, 80))}${p.includedCode ? ' (코드 첨부)' : ''}</summary>
+      <pre>${PB.esc(p.userMessage)}</pre><div>${PB.renderMarkdownLite(p.assistantMessage)}</div></details></td></tr>`).join('');
+  const br = r.browserResults || [];
+  const shot = s.gradingSource === 'SITE7' || s.gradingSource === 'SITE8';
+  $('gradeInfo').textContent = s.gradingSource === 'SITE8'
+    ? '화면마다 스크린샷을 찍습니다. 머리글·메뉴·본문이 완전히 비면 실패이고, 본문 위·바닥이 비거나 구간이 허전한 것은 피드백만 합니다. 참고 사이트의 상품 사진은 세지 않습니다.'
+    : s.gradingSource === 'SITE7'
+    ? '화면 종류마다 스크린샷을 찍고, 인터넷에서 찾은 실제 사이트와 머리글·메뉴·본문·바닥을 비교합니다. 거의 비어 있으면 없는 부분, 참고보다 허전하면 부족한 부분입니다.'
+    : s.gradingSource === 'SITE' || s.gradingSource === 'SITE6'
+    ? '실행 화면에 구역, 데이터, 여백, 글자 크기, 대비, 메뉴 링크가 있는지를 봅니다.'
+    : s.gradingSource === 'SERVER'
+    ? `서버가 제출 코드를 숨은 테스트 입력으로 다시 실행한 결과가 최종입니다. 브라우저 미리보기 ${s.browserPassedCount}/${s.totalCount} 통과` + (s.gradeMismatch ? ` — ${s.gradeMismatchCount}건 불일치` : ' — 일치')
+    : '서버 재채점이 꺼져 있어 브라우저 결과로 채점했습니다(검증 안 됨).';
+  const pb = ok => ok === undefined ? '-' : ok ? '<span class="badge ok">통과</span>' : '<span class="badge bad">실패</span>';
+  const tests = r.testResults || [];
+  if (shot) {
+    document.querySelector('#tests').closest('table').querySelector('thead').innerHTML = '<tr><th>#</th><th>화면</th><th>결과</th><th>비교</th></tr>';
+    $('tests').innerHTML = tests.map(t => {
+      const data = Array.isArray(t.args) ? t.args[0] : t.args;
+      const label = data && data.page ? data.page : '-';
+      return `<tr><td>${t.index + 1}</td><td>${PB.esc(String(label))}</td><td>${t.passed ? '<span class="badge ok">채워짐</span>' : '<span class="badge bad">비어 있음</span>'}</td><td>${PB.esc(t.error || '참고 사이트와 비슷하게 채워져 있습니다.')}</td></tr>`;
+    }).join('');
+  } else {
+    $('tests').innerHTML = tests.map(t => `<tr><td>${t.index + 1}</td><td>${pb(t.passed)}</td><td>${pb(br[t.index] && br[t.index].passed)}${br[t.index] && br[t.index].passed !== t.passed ? ' <span class="badge bad">불일치</span>' : ''}</td>
+    <td><code>${PB.esc(JSON.stringify(t.args))}</code></td><td><code>${PB.esc(JSON.stringify(t.expected))}</code></td>
+    <td><code>${PB.esc(t.actual ?? '')}</code>${t.error ? `<div class="error">${PB.esc(t.error)}</div>` : ''}</td><td>${t.timeMs != null ? t.timeMs.toFixed(2) + 'ms' : '-'}</td></tr>`).join('');
+  }
+  loadRecommendations(id);
+  const renderCoach = c => {
+    $('coach').innerHTML = `<pre>${PB.esc(c.text)}</pre>`;
+    $('coachMeta').innerHTML = `${PB.esc(c.model || '')} · 입력 ${c.promptTokens} / 출력 ${c.completionTokens} 토큰 · ${PB.fmtUsd(c.costUsd)} ${c.simulated ? PB.dataBadge(true) : ''} (세션 측정에는 포함 안 됨)`;
+    $('coachBtn').disabled = true;
+  };
+  fetch(`/api/sessions/${id}/coach`).then(res => res.status === 200 ? res.json().then(renderCoach) : null);
+  $('coachBtn').onclick = async () => {
+    $('coachBtn').disabled = true; $('coachMeta').textContent = '코칭 생성 중…';
+    try { renderCoach(await PB.api(`/api/sessions/${id}/coach`, { method: 'POST' })); }
+    catch (e) { $('coachMeta').innerHTML = `<span class="error">${PB.esc(e.message)}</span>`; $('coachBtn').disabled = false; }
+  };
+})();
+</script>
+</body>
+</html>

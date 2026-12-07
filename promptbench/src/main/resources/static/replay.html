@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>프롬프트 리플레이 — PromptBench</title>
+<link rel="stylesheet" href="/css/style.css">
+<link rel="icon" href="data:,">
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="/">PromptBench</a>
+  <nav><a href="/">홈</a><a href="/leaderboard.html">리더보드</a><a href="/history.html">내 기록</a></nav>
+</header>
+<main>
+  <div class="card">
+    <h1 id="title">프롬프트 리플레이</h1>
+    <div class="muted" id="meta"></div>
+    <div class="row" style="margin-top:10px">
+      <button class="secondary" id="prev">◀ 이전</button>
+      <button id="next">다음 ▶</button>
+      <button class="secondary" id="all">전체 보기</button>
+      <span class="muted" id="pos"></span>
+    </div>
+  </div>
+  <div class="card"><div id="log"></div></div>
+</main>
+<script src="/js/common.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+let data, shown = 0;
+function render() {
+  const ps = data.prompts.slice(0, shown);
+  $('pos').textContent = `${shown} / ${data.prompts.length} 프롬프트`;
+  $('log').innerHTML = ps.length === 0 ? '<p class="muted">"다음"을 눌러 프롬프트를 하나씩 보세요.</p>' : ps.map(p => `
+    <div class="msg user"><div class="who">#${p.seq} · ${PB.fmtDuration(p.elapsedMs)} 시점</div><div class="bubble">${PB.esc(p.userMessage)}</div></div>
+    <div class="msg assistant"><div class="who">AI</div><div class="bubble">${PB.renderMarkdownLite(p.assistantMessage)}</div>
+      <div class="meta">입력 ${p.promptTokens} · 출력 ${p.completionTokens} 토큰 · ${p.latencyMs}ms${p.simulated ? ' · 모의 데이터' : ''}</div></div>`).join('');
+}
+(async () => {
+  try { data = await PB.api(`/api/sessions/${PB.q('session')}/replay`); }
+  catch (e) { $('title').textContent = '리플레이를 볼 수 없습니다'; $('meta').textContent = e.message; return; }
+  const s = data.session;
+  $('title').innerHTML = `${PB.esc(s.nickname)} 님의 풀이 흐름 — ${PB.esc(s.problemTitle)} ${PB.dataBadge(s.simulated)}`;
+  $('meta').innerHTML = `통과율 ${PB.fmtPct(s.passRate)} · 총 토큰 ${PB.fmtNum(s.totalTokens)} · 소요 ${PB.fmtDuration(s.durationMs)} · <a href="/report.html?session=${s.id}">리포트</a>`;
+  $('next').onclick = () => { shown = Math.min(data.prompts.length, shown + 1); render(); };
+  $('prev').onclick = () => { shown = Math.max(0, shown - 1); render(); };
+  $('all').onclick = () => { shown = data.prompts.length; render(); };
+  render();
+})();
+</script>
+</body>
+</html>

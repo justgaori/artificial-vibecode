@@ -1,0 +1,132 @@
+[
+  {
+    "difficulty": "EASY",
+    "category": "문자열",
+    "title": "회문(팰린드롬) 판별",
+    "description": "문자열 s가 주어질 때, 영문자와 숫자만 남기고 대소문자를 무시했을 때 앞뒤로 똑같이 읽히면 true, 아니면 false를 반환하는 함수 isPalindrome(s)를 작성하세요.\n\n- 공백, 구두점 등 영문자/숫자가 아닌 문자는 무시합니다.\n- 빈 문자열은 회문으로 봅니다.",
+    "functionName": "isPalindrome",
+    "starterCode": "function isPalindrome(s) {\n  // 여기에 코드를 작성하세요\n}\n",
+    "referenceSolution": "function isPalindrome(s) {\n  const t = s.toLowerCase().replace(/[^a-z0-9]/g, '');\n  return t === t.split('').reverse().join('');\n}\n",
+    "hint": "먼저 toLowerCase()로 소문자로 바꾸고, 정규식 /[^a-z0-9]/g 로 영문자·숫자가 아닌 문자를 지운 뒤, 뒤집은 문자열과 비교해 보세요.",
+    "examples": [
+      {"args": ["A man, a plan, a canal: Panama"], "expected": true},
+      {"args": ["race a car"], "expected": false}
+    ],
+    "tests": [
+      {"args": [""], "expected": true},
+      {"args": ["Was it a car or a cat I saw?"], "expected": true},
+      {"args": ["No lemon, no melon"], "expected": true},
+      {"args": ["hello"], "expected": false},
+      {"args": ["12321"], "expected": true},
+      {"args": ["0P"], "expected": false}
+    ]
+  },
+  {
+    "difficulty": "EASY",
+    "category": "문자열",
+    "title": "런 렝스 압축",
+    "description": "알파벳 소문자로 이루어진 문자열 s를 연속된 같은 문자의 개수로 압축한 문자열을 반환하는 함수 compress(s)를 작성하세요.\n\n- 형식: 문자 뒤에 연속 개수를 붙입니다. 예) \"aaabcc\" → \"a3b1c2\"\n- 빈 문자열은 빈 문자열을 반환합니다.",
+    "functionName": "compress",
+    "starterCode": "function compress(s) {\n  // 여기에 코드를 작성하세요\n}\n",
+    "referenceSolution": "function compress(s) {\n  let out = '';\n  for (let i = 0; i < s.length;) {\n    let j = i;\n    while (j < s.length && s[j] === s[i]) j++;\n    out += s[i] + (j - i);\n    i = j;\n  }\n  return out;\n}\n",
+    "hint": "두 개의 인덱스 i, j를 두고 j를 앞으로 옮기며 s[j] === s[i] 인 동안 개수를 세세요. 다른 문자가 나오면 문자+개수를 결과에 붙이고 i = j 로 이동합니다.",
+    "examples": [
+      {"args": ["aaabcc"], "expected": "a3b1c2"},
+      {"args": ["abc"], "expected": "a1b1c1"}
+    ],
+    "tests": [
+      {"args": [""], "expected": ""},
+      {"args": ["a"], "expected": "a1"},
+      {"args": ["zzzzzzzzzzzz"], "expected": "z12"},
+      {"args": ["aabbaa"], "expected": "a2b2a2"},
+      {"args": ["xyyzzz"], "expected": "x1y2z3"}
+    ]
+  },
+  {
+    "difficulty": "MEDIUM",
+    "category": "스택",
+    "title": "괄호 짝 검사",
+    "description": "'(', ')', '{', '}', '[', ']' 만으로 이루어진 문자열 s가 올바른 괄호 문자열인지 판별하는 함수 isValidBrackets(s)를 작성하세요.\n\n- 여는 괄호는 같은 종류의 닫는 괄호로 닫혀야 합니다.\n- 괄호는 올바른 순서로 닫혀야 합니다.\n- 빈 문자열은 올바른 문자열입니다.",
+    "functionName": "isValidBrackets",
+    "starterCode": "function isValidBrackets(s) {\n  // 여기에 코드를 작성하세요\n}\n",
+    "referenceSolution": "function isValidBrackets(s) {\n  const pair = { ')': '(', '}': '{', ']': '[' };\n  const stack = [];\n  for (const c of s) {\n    if (c === '(' || c === '{' || c === '[') stack.push(c);\n    else if (stack.pop() !== pair[c]) return false;\n  }\n  return stack.length === 0;\n}\n",
+    "hint": "스택(배열)을 쓰세요. 여는 괄호는 push, 닫는 괄호가 나오면 pop 한 값이 짝이 맞는지 확인합니다. 마지막에 스택이 비어 있어야 합니다.",
+    "examples": [
+      {"args": ["()[]{}"], "expected": true},
+      {"args": ["(]"], "expected": false}
+    ],
+    "tests": [
+      {"args": [""], "expected": true},
+      {"args": ["{[]}"], "expected": true},
+      {"args": ["([)]"], "expected": false},
+      {"args": ["(("], "expected": false},
+      {"args": ["))"], "expected": false},
+      {"args": ["{[()()]}[]"], "expected": true}
+    ]
+  },
+  {
+    "difficulty": "MEDIUM",
+    "category": "객체/해시맵",
+    "title": "단어 빈도수 세기",
+    "description": "영어 문장 text가 주어질 때, 각 단어가 몇 번 나오는지 세어 객체로 반환하는 함수 wordFrequency(text)를 작성하세요.\n\n- 단어는 영문자(a-z)의 연속입니다. 그 외 문자는 구분자로 봅니다.\n- 대소문자를 구분하지 않으며 키는 소문자로 만듭니다.\n- 단어가 없으면 빈 객체 {}를 반환합니다.",
+    "functionName": "wordFrequency",
+    "starterCode": "function wordFrequency(text) {\n  // 여기에 코드를 작성하세요\n}\n",
+    "referenceSolution": "function wordFrequency(text) {\n  const freq = {};\n  for (const w of text.toLowerCase().match(/[a-z]+/g) || []) {\n    freq[w] = (freq[w] || 0) + 1;\n  }\n  return freq;\n}\n",
+    "hint": "text.toLowerCase().match(/[a-z]+/g) 로 단어 배열을 얻을 수 있습니다. match 결과가 null 일 수 있으니 || [] 로 처리하고, 객체에 개수를 누적하세요.",
+    "examples": [
+      {"args": ["the cat and the hat"], "expected": {"the": 2, "cat": 1, "and": 1, "hat": 1}},
+      {"args": ["Hello, hello!"], "expected": {"hello": 2}}
+    ],
+    "tests": [
+      {"args": [""], "expected": {}},
+      {"args": ["123 !!!"], "expected": {}},
+      {"args": ["A a A"], "expected": {"a": 3}},
+      {"args": ["it's fine"], "expected": {"it": 1, "s": 1, "fine": 1}},
+      {"args": ["One fish two fish red fish blue fish"], "expected": {"one": 1, "fish": 4, "two": 1, "red": 1, "blue": 1}}
+    ]
+  },
+  {
+    "difficulty": "HARD",
+    "category": "배열/정렬",
+    "title": "구간 병합",
+    "description": "[시작, 끝] 형태의 구간 배열 intervals가 주어질 때, 겹치는 구간을 모두 병합한 결과를 시작값 오름차순으로 반환하는 함수 mergeIntervals(intervals)를 작성하세요.\n\n- 끝값과 다음 구간의 시작값이 같으면 겹치는 것으로 봅니다. 예) [1,4]와 [4,5] → [1,5]\n- 입력은 정렬되어 있지 않을 수 있습니다.\n- 빈 배열이면 빈 배열을 반환합니다.",
+    "functionName": "mergeIntervals",
+    "starterCode": "function mergeIntervals(intervals) {\n  // 여기에 코드를 작성하세요\n}\n",
+    "referenceSolution": "function mergeIntervals(intervals) {\n  const sorted = intervals.map(x => [x[0], x[1]]).sort((a, b) => a[0] - b[0]);\n  const out = [];\n  for (const cur of sorted) {\n    const last = out[out.length - 1];\n    if (last && cur[0] <= last[1]) last[1] = Math.max(last[1], cur[1]);\n    else out.push(cur);\n  }\n  return out;\n}\n",
+    "hint": "먼저 시작값 기준으로 정렬하세요. 그다음 결과 배열의 마지막 구간과 현재 구간을 비교해서, 현재 시작값이 마지막 끝값 이하이면 끝값을 max로 늘리고 아니면 새 구간으로 추가합니다.",
+    "examples": [
+      {"args": [[[1, 3], [2, 6], [8, 10], [15, 18]]], "expected": [[1, 6], [8, 10], [15, 18]]},
+      {"args": [[[1, 4], [4, 5]]], "expected": [[1, 5]]}
+    ],
+    "tests": [
+      {"args": [[]], "expected": []},
+      {"args": [[[5, 7]]], "expected": [[5, 7]]},
+      {"args": [[[8, 10], [1, 3], [2, 6]]], "expected": [[1, 6], [8, 10]]},
+      {"args": [[[1, 10], [2, 3], [4, 5]]], "expected": [[1, 10]]},
+      {"args": [[[1, 2], [3, 4], [5, 6]]], "expected": [[1, 2], [3, 4], [5, 6]]},
+      {"args": [[[6, 8], [1, 9], [2, 4], [4, 7]]], "expected": [[1, 9]]}
+    ]
+  },
+  {
+    "difficulty": "HARD",
+    "category": "배열/해시맵",
+    "title": "두 수의 합 (O(n))",
+    "description": "정수 배열 nums와 정수 target이 주어질 때, 더해서 target이 되는 두 원소의 인덱스 [i, j] (i < j)를 반환하는 함수 twoSum(nums, target)을 작성하세요.\n\n- 답이 여러 개면 j가 가장 작은 쌍을, 그중에서도 i가 가장 작은 쌍을 반환합니다.\n- 답이 없으면 빈 배열 []을 반환합니다.\n- 배열 길이는 최대 10만이므로 O(n) 풀이를 권장합니다.",
+    "functionName": "twoSum",
+    "starterCode": "function twoSum(nums, target) {\n  // 여기에 코드를 작성하세요\n}\n",
+    "referenceSolution": "function twoSum(nums, target) {\n  const seen = new Map();\n  for (let j = 0; j < nums.length; j++) {\n    const need = target - nums[j];\n    if (seen.has(need)) return [seen.get(need), j];\n    if (!seen.has(nums[j])) seen.set(nums[j], j);\n  }\n  return [];\n}\n",
+    "hint": "Map에 '지금까지 본 값 → 처음 나온 인덱스'를 저장하면서 j를 앞으로 진행하세요. target - nums[j] 가 Map에 있으면 바로 답입니다. 같은 값이 여러 번 나오면 처음 인덱스만 저장하세요.",
+    "examples": [
+      {"args": [[2, 7, 11, 15], 9], "expected": [0, 1]},
+      {"args": [[3, 2, 4], 6], "expected": [1, 2]}
+    ],
+    "tests": [
+      {"args": [[3, 3], 6], "expected": [0, 1]},
+      {"args": [[1, 2, 3], 100], "expected": []},
+      {"args": [[-1, -2, -3, -4, -5], -8], "expected": [2, 4]},
+      {"args": [[0, 4, 3, 0], 0], "expected": [0, 3]},
+      {"args": [[1, 5, 1, 5], 6], "expected": [0, 1]},
+      {"args": [[], 1], "expected": []}
+    ]
+  }
+]

@@ -1,0 +1,296 @@
+{
+  "verifiedAt": "2026-11-22",
+  "source": "https://openrouter.ai/api/v1/models",
+  "models": [
+    {
+      "id": "mock/promptbench-sim",
+      "label": "모의 모델 (API 키 없음)",
+      "tier": "MOCK",
+      "roles": [
+        "GENERATION",
+        "CHAT",
+        "COACH",
+        "DEMO"
+      ],
+      "inputPerMillion": 0.15,
+      "outputPerMillion": 0.6,
+      "cacheReadPerMillion": 0,
+      "contextLength": 0,
+      "maxCompletionTokens": 0,
+      "free": false,
+      "supports": {
+        "structuredOutputs": false,
+        "responseFormat": false,
+        "reasoning": false,
+        "tools": false
+      },
+      "note": "모의 모드 전용. 단가는 가상의 값."
+    },
+    {
+      "id": "google/gemma-4-31b-it:free",
+      "label": "Gemma 4 31B (무료)",
+      "tier": "FREE",
+      "roles": [
+        "CHAT",
+        "DEMO"
+      ],
+      "inputPerMillion": 0.0,
+      "outputPerMillion": 0.0,
+      "cacheReadPerMillion": 0.0,
+      "contextLength": 262144,
+      "maxCompletionTokens": 32768,
+      "free": true,
+      "supports": {
+        "structuredOutputs": false,
+        "responseFormat": true,
+        "reasoning": true,
+        "tools": true
+      },
+      "note": "무료. 수업·시연용 채팅. JSON 모드(response_format)는 되지만 JSON 스키마 강제(structured_outputs)는 목록에 없음. 무료 모델은 속도 제한이 있고 목록에서 사라질 수 있음."
+    },
+    {
+      "id": "nvidia/nemotron-3.5-super-vl:free",
+      "label": "Nemotron 3.5 Super VL (무료)",
+      "tier": "FREE",
+      "roles": [
+        "GENERATION",
+        "CHAT",
+        "DEMO"
+      ],
+      "inputPerMillion": 0.0,
+      "outputPerMillion": 0.0,
+      "cacheReadPerMillion": 0.0,
+      "contextLength": 1000000,
+      "maxCompletionTokens": 131072,
+      "free": true,
+      "supports": {
+        "structuredOutputs": true,
+        "responseFormat": true,
+        "reasoning": true,
+        "tools": true
+      },
+      "note": "무료이면서 structured_outputs 지원 → 무료로 문제 생성(JSON 스키마)을 시험할 때. 무료 모델 공통 한계(속도 제한·변동) 있음."
+    },
+    {
+      "id": "deepseek/deepseek-v4.1-flash",
+      "label": "DeepSeek V4.1 Flash",
+      "tier": "BUDGET",
+      "roles": [
+        "CHAT",
+        "COACH",
+        "GENERATION"
+      ],
+      "inputPerMillion": 0.0498,
+      "outputPerMillion": 0.1992,
+      "cacheReadPerMillion": 0.000996,
+      "contextLength": 1048576,
+      "maxCompletionTokens": 393216,
+      "free": false,
+      "supports": {
+        "structuredOutputs": true,
+        "responseFormat": true,
+        "reasoning": true,
+        "tools": true
+      },
+      "note": "목록에서 가장 싼 축(입력 $0.05/출력 $0.20 per 1M), structured_outputs·reasoning 지원 → 저가 채팅·코칭·문제 생성 예비."
+    },
+    {
+      "id": "qwen/qwen3-coder-next",
+      "label": "Qwen3 Coder Next",
+      "tier": "BUDGET",
+      "roles": [
+        "CHAT"
+      ],
+      "inputPerMillion": 0.12,
+      "outputPerMillion": 0.8,
+      "cacheReadPerMillion": 0.07,
+      "contextLength": 262144,
+      "maxCompletionTokens": 235929,
+      "free": false,
+      "supports": {
+        "structuredOutputs": true,
+        "responseFormat": true,
+        "reasoning": false,
+        "tools": true
+      },
+      "note": "코딩 에이전트용으로 최적화된 모델(공급사 설명). reasoning 파라미터 없음 → 생각 토큰 없이 빠르고 싸게 코드 도움."
+    },
+    {
+      "id": "anthropic/claude-haiku-5.5",
+      "label": "Claude Haiku 5.5",
+      "tier": "BUDGET",
+      "roles": [
+        "CHAT",
+        "COACH"
+      ],
+      "inputPerMillion": 0.1,
+      "outputPerMillion": 0.5,
+      "cacheReadPerMillion": 0.01,
+      "contextLength": 1000000,
+      "maxCompletionTokens": 128000,
+      "free": false,
+      "supports": {
+        "structuredOutputs": true,
+        "responseFormat": true,
+        "reasoning": true,
+        "tools": true
+      },
+      "note": "Anthropic 소형·고속 모델(공급사 설명). 저렴(입력 $0.10/출력 $0.50), reasoning 켜고 끄기 가능, 캐시 읽기 $0.01."
+    },
+    {
+      "id": "openai/gpt-5.1-codex-mini",
+      "label": "GPT-5.1 Codex Mini",
+      "tier": "STANDARD",
+      "roles": [
+        "GENERATION",
+        "CHAT"
+      ],
+      "inputPerMillion": 0.25,
+      "outputPerMillion": 2.0,
+      "cacheReadPerMillion": 0.03,
+      "contextLength": 400000,
+      "maxCompletionTokens": 128000,
+      "free": false,
+      "supports": {
+        "structuredOutputs": true,
+        "responseFormat": true,
+        "reasoning": true,
+        "tools": true
+      },
+      "note": "GPT-5.1-Codex의 작고 빠른 버전(공급사 설명). structured_outputs + reasoning → 문제·해답·테스트 생성의 가성비 선택."
+    },
+    {
+      "id": "moonshotai/kimi-k2.7-code",
+      "label": "Kimi K2.7 Code",
+      "tier": "STANDARD",
+      "roles": [
+        "CHAT",
+        "GENERATION"
+      ],
+      "inputPerMillion": 0.6,
+      "outputPerMillion": 3.0,
+      "cacheReadPerMillion": 0.12,
+      "contextLength": 262144,
+      "maxCompletionTokens": 235929,
+      "free": false,
+      "supports": {
+        "structuredOutputs": true,
+        "responseFormat": true,
+        "reasoning": true,
+        "tools": true
+      },
+      "note": "코딩 특화(공급사 설명: 긴 문맥에서 end-to-end 프로그래밍). 중간 가격."
+    },
+    {
+      "id": "anthropic/claude-sonnet-5.5",
+      "label": "Claude Sonnet 5.5",
+      "tier": "PREMIUM",
+      "roles": [
+        "GENERATION",
+        "CHAT"
+      ],
+      "inputPerMillion": 2.0,
+      "outputPerMillion": 10.0,
+      "cacheReadPerMillion": 0.1,
+      "contextLength": 1000000,
+      "maxCompletionTokens": 128000,
+      "free": false,
+      "supports": {
+        "structuredOutputs": true,
+        "responseFormat": true,
+        "reasoning": true,
+        "tools": true
+      },
+      "note": "Anthropic Sonnet 급, 기능 구현·버그 수정에 강하다고 소개됨(공급사 설명). 문제 생성은 자주 하지 않으니 품질을 우선할 때. reasoning·structured_outputs 지원."
+    },
+    {
+      "id": "openai/gpt-5.3-codex",
+      "label": "GPT-5.3 Codex",
+      "tier": "PREMIUM",
+      "roles": [
+        "GENERATION",
+        "CHAT"
+      ],
+      "inputPerMillion": 1.75,
+      "outputPerMillion": 14.0,
+      "cacheReadPerMillion": 0.175,
+      "contextLength": 400000,
+      "maxCompletionTokens": 128000,
+      "free": false,
+      "supports": {
+        "structuredOutputs": true,
+        "responseFormat": true,
+        "reasoning": true,
+        "tools": true
+      },
+      "note": "OpenAI의 에이전트 코딩 모델(공급사 설명). 출력 단가가 높아($14/1M) 채팅보다는 어려운 문제 생성·검토용."
+    },
+    {
+      "id": "gemini-3.5-flash-lite",
+      "label": "Gemini 3.5 Flash-Lite (Gemini API)",
+      "tier": "BUDGET",
+      "roles": [
+        "CHAT",
+        "COACH",
+        "DEMO"
+      ],
+      "inputPerMillion": 0.3,
+      "outputPerMillion": 2.5,
+      "cacheReadPerMillion": 0.03,
+      "contextLength": 0,
+      "maxCompletionTokens": 0,
+      "free": false,
+      "supports": {
+        "structuredOutputs": true,
+        "responseFormat": true,
+        "reasoning": true,
+        "tools": true
+      },
+      "note": "Gemini 키 사용 시 채팅·코칭 기본값. 공급사 설명: 비용 효율·대량 처리용. 유료 $0.30/$2.50. (2026-11-28 확인: https://ai.google.dev/gemini-api/docs/pricing, 무료 등급 있음 → 무료 등급이면 실제 청구 $0, 표시 비용은 유료 등급 단가 추정)"
+    },
+    {
+      "id": "gemini-3.8-flash",
+      "label": "Gemini 3.8 Flash (Gemini API)",
+      "tier": "STANDARD",
+      "roles": [
+        "GENERATION",
+        "CHAT"
+      ],
+      "inputPerMillion": 0.75,
+      "outputPerMillion": 3.75,
+      "cacheReadPerMillion": 0.075,
+      "contextLength": 0,
+      "maxCompletionTokens": 0,
+      "free": false,
+      "supports": {
+        "structuredOutputs": true,
+        "responseFormat": true,
+        "reasoning": true,
+        "tools": true
+      },
+      "note": "Gemini 키 사용 시 문제 생성 기본값. 공급사 설명: 가장 똑똑한 Flash. 유료 $0.75/$3.75(2026-12-31까지, 2027-01-01부터 $1.50/$7.50). (2026-11-28 확인: https://ai.google.dev/gemini-api/docs/pricing, 무료 등급 있음 → 무료 등급이면 실제 청구 $0, 표시 비용은 유료 등급 단가 추정)"
+    },
+    {
+      "id": "gemini-4-hydrogen",
+      "label": "Gemini 4 Hydrogen (Gemini API)",
+      "tier": "PREMIUM",
+      "roles": [
+        "GENERATION",
+        "CHAT"
+      ],
+      "inputPerMillion": 1.5,
+      "outputPerMillion": 7.5,
+      "cacheReadPerMillion": 0.075,
+      "contextLength": 1000000,
+      "maxCompletionTokens": 0,
+      "free": false,
+      "supports": {
+        "structuredOutputs": true,
+        "responseFormat": true,
+        "reasoning": true,
+        "tools": true
+      },
+      "note": "공급사 설명: 일상 코딩·에이전트용, 1M 컨텍스트. 무료 등급 있음. 유료 $1.50/$7.50. (2026-11-28 확인: https://ai.google.dev/gemini-api/docs/pricing, 무료 등급 있음 → 무료 등급이면 실제 청구 $0, 표시 비용은 유료 등급 단가 추정)"
+    }
+  ]
+}

@@ -1,0 +1,25 @@
+# 빌드 산출물
+build/
+.gradle/
+out/
+bin/
+
+# 로컬 H2 DB 파일
+data/
+*.mv.db
+*.trace.db
+
+# 비밀값
+.env
+.env.*
+!.env.example
+
+# IDE
+.idea/
+*.iml
+.vscode/
+
+# 실행 정보(start.bat), 시연 묶음 결과물
+run/
+logs/
+demo-dist/

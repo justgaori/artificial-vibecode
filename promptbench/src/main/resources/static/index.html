@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PromptBench — AI 협업 코딩 측정</title>
+<link rel="stylesheet" href="/css/style.css">
+<link rel="icon" href="data:,">
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="/">PromptBench</a>
+  <nav><a href="/">홈</a><a href="/leaderboard.html">리더보드</a><a href="/history.html">내 기록</a><a href="/api/sessions/export.csv">CSV 내보내기</a></nav>
+</header>
+<main>
+  <div id="mode"></div>
+  <div class="card">
+    <h1>AI와 함께 풀고, 과정을 측정하세요</h1>
+    <p class="muted">AI가 낸 <b>작은 웹사이트 제작 과제</b>를 <b>앱 안의 AI 채팅만으로</b> 구현합니다. 함수 하나가 페이지 데이터를 받아 헤더·내비게이션·본문·푸터가 있는 HTML 을 돌려줍니다. 프롬프트마다 시간·토큰·비용이 기록되고, 제출하면 페이지별 요구사항으로 채점합니다.</p>
+  </div>
+
+  <div class="card">
+    <h2>1. 문제 생성</h2>
+    <div class="row">
+      <label>분야 <select id="category">
+        <option>카페 쇼핑몰</option><option>팀 블로그</option><option>수업 포털</option><option>예약 사이트</option><option>동아리 홈페이지</option>
+        <option value="__custom">직접 입력…</option>
+      </select></label>
+      <input type="text" id="customCategory" placeholder="예: 재귀, 날짜 계산" style="display:none">
+      <button id="genBtn">AI로 문제 생성</button>
+    </div>
+    <div id="genStatus" class="muted" style="margin-top:10px"></div>
+  </div>
+
+  <div class="card">
+    <h2>2. 문제 선택 후 풀이 시작</h2>
+    <div class="row" style="margin-bottom:10px">
+      <span id="identity"></span>
+      <label><input type="checkbox" id="shareReplay"> 제출 후 내 프롬프트 흐름 공개(리플레이) 동의</label>
+    </div>
+    <div class="row" style="margin-bottom:10px">
+      <label>채팅 모델 <select id="model"></select></label>
+      <label>추론 강도 <select id="effort"><option value="">모델 기본값</option><option value="none">none</option><option value="low">low</option><option value="medium">medium</option><option value="high">high</option></select></label>
+      <span class="muted" id="modelInfo"></span>
+    </div>
+    <table><thead><tr><th>#</th><th>제목</th><th>분야</th><th>상태</th><th>생성</th><th></th></tr></thead>
+      <tbody id="problems"><tr><td colspan="6" class="muted">불러오는 중…</td></tr></tbody></table>
+  </div>
+
+  <div class="card">
+    <h2>시연용 샘플 데이터</h2>
+    <p class="muted">리더보드·내 기록이 비어 있을 때 쓰세요. <b>지어낸 기록</b>이며 '[샘플]' 문제와 '샘플-' 닉네임, '모의' 배지로 표시됩니다. 닉네임을 등록해 두면 내 기록에도 샘플 3개가 들어갑니다.</p>
+    <button id="seedBtn" class="secondary">샘플 데이터 넣기</button> <span id="seedStatus" class="muted"></span>
+  </div>
+
+  <div class="card">
+    <h2>최근 세션</h2>
+    <table><thead><tr><th>#</th><th>문제</th><th>닉네임</th><th>상태</th><th>통과율</th><th>토큰</th><th>프롬프트</th><th>시간</th><th></th></tr></thead>
+      <tbody id="sessions"></tbody></table>
+  </div>
+</main>
+<script src="/js/common.js"></script>
+<script src="/js/runner.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+PB.renderModeBanner($('mode'));
+$('seedBtn').onclick = async () => {
+  $('seedBtn').disabled = true;
+  try {
+    const r = await PB.api('/api/demo/seed', { method: 'POST', body: '{}' });
+    $('seedStatus').textContent = r.message + ' (샘플 문제 #' + r.problemId + ')';
+    loadProblems(); loadSessions();
+  } catch (e) { $('seedStatus').textContent = '실패: ' + e.message; }
+  finally { $('seedBtn').disabled = false; }
+};
+function renderIdentity() {
+  const u = PB.user.get();
+  $('identity').innerHTML = u
+    ? `등록 닉네임 <b>${PB.esc(u.nickname)}</b> <span class="badge ok">이 브라우저에 저장됨</span> <a href="/history.html">내 기록</a> <button class="secondary" id="forgetBtn">이 브라우저에서 지우기</button>`
+    : `<label>닉네임 <input type="text" id="nickname" maxlength="20" placeholder="예: 가온"></label> <button class="secondary" id="regBtn">닉네임 등록</button>
+       <span class="muted">등록하면 내 기록이 모델·문제별로 모입니다. 등록 안 하면 게스트로 시작합니다.</span> <span id="regMsg"></span>`;
+  if (u) { $('forgetBtn').onclick = () => { if (confirm('이 브라우저에서 등록 정보를 지웁니다. 토큰을 따로 저장하지 않았다면 이 닉네임을 다시 쓸 수 없습니다. 계속할까요?')) { PB.user.clear(); renderIdentity(); } }; return; }
+  $('nickname').value = localStorage.getItem('pb.nickname') || '';
+  $('regBtn').onclick = async () => {
+    const nickname = $('nickname').value.trim();
+    try {
+      const r = await PB.api('/api/users', { method: 'POST', body: { nickname } });
+      PB.user.set(r); renderIdentity();
+    } catch (e) {
+      $('regMsg').innerHTML = `<span class="error">${PB.esc(e.message)}</span>` +
+        (e.data && e.data.suggestion ? ` <button class="secondary" id="useSug">${PB.esc(e.data.suggestion)} 로 등록</button>` : '');
+      if (e.data && e.data.suggestion) $('useSug').onclick = () => { $('nickname').value = e.data.suggestion; $('regBtn').click(); };
+    }
+  };
+}
+renderIdentity();
+if (PB.q('model')) localStorage.setItem('pb.model', PB.q('model'));
+$('category').onchange = () => { $('customCategory').style.display = $('category').value === '__custom' ? '' : 'none'; };
+
+async function validateProblem(problemId) {
+  const payload = await PB.api(`/api/problems/${problemId}/validation-payload`);
+  const outputs = await PBRunner.runAll(payload.referenceSolution, payload.functionName, payload.inputs, { timeoutMs: 3000 });
+  return PB.api(`/api/problems/${problemId}/validation`, { method: 'POST', body: { outputs } });
+}
+
+$('genBtn').onclick = async () => {
+  const category = $('category').value === '__custom' ? $('customCategory').value.trim() : $('category').value;
+  $('genBtn').disabled = true;
+  $('genStatus').textContent = 'AI가 문제를 만드는 중… (무료 모델은 수십 초 걸릴 수 있어요)';
+  try {
+    const g = await PB.api('/api/problems/generate', { method: 'POST', body: { category } });
+    $('genStatus').innerHTML = `생성 완료: <b>${PB.esc(g.problem.title)}</b> ${PB.dataBadge(g.simulated)} — 토큰 ${g.promptTokens}+${g.completionTokens}, ${g.latencyMs}ms. 참조 해답 자동 검증 중…`;
+    const v = await validateProblem(g.problem.id);
+    $('genStatus').innerHTML += `<br>${PB.statusBadge(v.status)} ${PB.esc(v.validationMessage || '')}`;
+  } catch (e) {
+    $('genStatus').innerHTML = `<span class="error">실패: ${PB.esc(e.message)}</span>`;
+  } finally {
+    $('genBtn').disabled = false;
+    loadProblems();
+  }
+};
+
+async function startSession(problemId) {
+  const nickname = PB.user.get() ? null : $('nickname').value.trim();
+  if (nickname !== null) localStorage.setItem('pb.nickname', nickname);
+  try {
+    localStorage.setItem('pb.model', $('model').value);
+    const s = await PB.api('/api/sessions', { method: 'POST', body: { problemId, nickname, shareReplay: $('shareReplay').checked,
+      model: $('model').value, reasoningEffort: $('effort').value || null } });
+    location.href = `/solve.html?session=${s.id}`;
+  } catch (e) { alert(e.message); }
+}
+
+async function revalidate(id) {
+  try { await validateProblem(id); } catch (e) { alert(e.message); }
+  loadProblems();
+}
+
+async function loadProblems() {
+  const list = await PB.api('/api/problems');
+  $('problems').innerHTML = list.length === 0
+    ? '<tr><td colspan="6" class="muted">아직 문제가 없습니다. 위에서 생성하세요.</td></tr>'
+    : list.map(p => `<tr>
+        <td>${p.id}</td><td>${PB.esc(p.title)} ${p.simulated ? PB.dataBadge(true) : ''}</td><td>${PB.esc(p.category)}</td>
+        <td>${PB.statusBadge(p.status)}${p.status === 'REJECTED' ? `<div class="muted clip" title="${PB.esc(p.validationMessage || '')}">${PB.esc(p.validationMessage || '')}</div>` : ''}</td>
+        <td class="muted">${PB.esc(p.model || '')}</td>
+        <td>${p.status === 'VALIDATED' ? `<button onclick="startSession(${p.id})">풀기 시작</button> <a href="/leaderboard.html?problem=${p.id}">순위</a>`
+              : p.status === 'PENDING_VALIDATION' ? `<button class="secondary" onclick="revalidate(${p.id})">검증 실행</button>` : ''}</td></tr>`).join('');
+}
+
+async function loadSessions() {
+  const list = await PB.api('/api/sessions');
+  $('sessions').innerHTML = list.length === 0 ? '<tr><td colspan="9" class="muted">아직 세션이 없습니다.</td></tr>'
+    : list.map(s => `<tr><td>${s.id}</td><td>${PB.esc(s.problemTitle)}</td><td>${PB.esc(s.nickname)}</td><td>${PB.statusBadge(s.status)}</td>
+      <td>${s.status === 'SUBMITTED' ? PB.fmtPct(s.passRate) : '-'}</td><td>${PB.fmtNum(s.totalTokens)} ${PB.dataBadge(s.simulated)}</td><td>${s.promptCount}</td>
+      <td>${s.status === 'SUBMITTED' ? PB.fmtDuration(s.durationMs) : '-'}</td>
+      <td>${s.status === 'SUBMITTED' ? `<a href="/report.html?session=${s.id}">리포트</a>` : `<a href="/solve.html?session=${s.id}">이어서 풀기</a>`}</td></tr>`).join('');
+}
+
+let catalog;
+async function loadModels() {
+  catalog = await PB.api('/api/models');
+  const def = catalog.defaultChatModel;
+  const chat = catalog.models.filter(m => m.tier !== 'MOCK' && m.roles.includes('CHAT') && m.provider === catalog.chatProvider);
+  const opts = [];
+  if (!chat.some(m => m.id === def)) opts.push(`<option value="${PB.esc(def)}">${PB.esc(def)} (기본)</option>`);
+  chat.forEach(m => opts.push(`<option value="${PB.esc(m.id)}">${PB.esc(m.label)}${m.id === def ? ' (기본)' : ''} — ${m.free ? '무료' : '$' + m.inputPerMillion + '/$' + m.outputPerMillion}</option>`));
+  $('model').innerHTML = opts.join('');
+  $('model').value = localStorage.getItem('pb.model') && [...$('model').options].some(o => o.value === localStorage.getItem('pb.model')) ? localStorage.getItem('pb.model') : def;
+  const showInfo = () => {
+    const m = catalog.models.find(x => x.id === $('model').value);
+    $('effort').disabled = !(m && m.supports.reasoning);
+    $('modelInfo').textContent = (catalog.mock ? '모의 모드: 답변·토큰은 모의 값, 비용만 이 모델 단가로 계산 · ' : '')
+      + (m ? `${m.note} (가격 확인일 ${catalog.verifiedAt})` : '');
+  };
+  $('model').onchange = showInfo; showInfo();
+}
+loadModels().catch(e => $('modelInfo').textContent = '모델 목록을 불러오지 못했습니다: ' + e.message);
+loadProblems().catch(e => $('problems').innerHTML = `<tr><td colspan="6" class="error">${PB.esc(e.message)}</td></tr>`);
+loadSessions().catch(() => {});
+</script>
+</body>
+</html>

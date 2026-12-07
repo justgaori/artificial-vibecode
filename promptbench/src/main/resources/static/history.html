@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>내 기록 — PromptBench</title>
+<link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="/">PromptBench</a>
+  <nav><a href="/">홈</a><a href="/leaderboard.html">리더보드</a><a href="/history.html">내 기록</a></nav>
+</header>
+<main>
+  <div id="mode"></div>
+  <div class="card">
+    <h1 id="title">내 기록</h1>
+    <p class="muted" id="who"></p>
+    <div id="restore" style="display:none">
+      <p>이 브라우저에 등록된 닉네임이 없습니다. 홈에서 닉네임을 등록하거나, 다른 브라우저에서 복사한 토큰으로 복원하세요.</p>
+      <div class="row"><input type="text" id="tokenInput" placeholder="pbu_..." style="min-width:360px"> <button id="restoreBtn">토큰으로 복원</button> <span id="restoreMsg"></span></div>
+    </div>
+  </div>
+  <div class="card" id="trendCard" style="display:none">
+    <h2>변화 추이 (앞쪽 절반 평균 → 뒤쪽 절반 평균)</h2>
+    <div class="stats" id="trends"></div>
+    <div class="row" style="margin-top:12px">
+      <label>그래프 <select id="metric">
+        <option value="totalTokens">토큰</option><option value="costUsd">비용</option>
+        <option value="durationMs">소요 시간</option><option value="passRate">통과율</option></select></label>
+    </div>
+    <svg id="chart" width="100%" height="220" viewBox="0 0 800 220" preserveAspectRatio="none" style="background:var(--panel);border-radius:8px;margin-top:8px"></svg>
+  </div>
+  <div class="card" id="modelCard" style="display:none">
+    <h2>모델별 내 평균</h2>
+    <table><thead><tr><th>모델</th><th>세션</th><th>평균 통과율</th><th>평균 토큰</th><th>평균 비용(추정)</th><th>평균 시간</th></tr></thead><tbody id="models"></tbody></table>
+  </div>
+  <div class="card" id="listCard" style="display:none">
+    <h2>세션 목록</h2>
+    <table><thead><tr><th>#</th><th>제출</th><th>문제</th><th>모델</th><th>통과율</th><th>토큰</th><th>비용(추정)</th><th>시간</th><th>프롬프트</th><th>채점</th><th></th></tr></thead><tbody id="rows"></tbody></table>
+  </div>
+  <div class="card" id="tokenCard" style="display:none">
+    <h2>다른 브라우저에서 쓰기</h2>
+    <p class="muted">아래 토큰을 다른 브라우저의 "내 기록" 화면에 붙여 넣으면 같은 닉네임으로 이어서 기록됩니다. 비밀번호가 없으므로 <b>토큰을 남에게 보여 주지 마세요.</b></p>
+    <button class="secondary" id="showToken">토큰 보기</button> <code id="token"></code>
+  </div>
+</main>
+<script src="/js/common.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+PB.renderModeBanner($('mode'));
+let data;
+const FMT = { totalTokens: PB.fmtNum, costUsd: PB.fmtUsd, durationMs: PB.fmtDuration, passRate: PB.fmtPct };
+
+$('restoreBtn').onclick = async () => {
+  const token = $('tokenInput').value.trim();
+  try {
+    const u = await PB.api('/api/users/me', { headers: { 'X-PB-User-Token': token } });
+    PB.user.set({ ...u, token }); location.reload();
+  } catch (e) { $('restoreMsg').innerHTML = `<span class="error">${PB.esc(e.message)}</span>`; }
+};
+
+function drawChart() {
+  const key = $('metric').value;
+  const pts = data.sessions.filter(s => s.status === 'SUBMITTED');
+  const svg = $('chart');
+  if (pts.length === 0) { svg.innerHTML = ''; return; }
+  const vals = pts.map(s => Number(s[key]) || 0);
+  const max = Math.max(...vals, key === 'passRate' ? 1 : key === 'efficiencyScore' ? 100 : 0) || 1;
+  const W = 800, H = 220, P = 30;
+  const x = i => pts.length === 1 ? W / 2 : P + i * (W - 2 * P) / (pts.length - 1);
+  const y = v => H - P - (v / max) * (H - 2 * P);
+  const line = vals.map((v, i) => `${x(i)},${y(v)}`).join(' ');
+  svg.innerHTML = `<line x1="${P}" y1="${H - P}" x2="${W - P}" y2="${H - P}" stroke="#334155"/>
+    <polyline points="${line}" fill="none" stroke="#38bdf8" stroke-width="2"/>
+    ${vals.map((v, i) => `<circle cx="${x(i)}" cy="${y(v)}" r="4" fill="#38bdf8"><title>#${pts[i].sessionId} ${PB.esc(pts[i].model)} — ${FMT[key](v)}</title></circle>
+      <text x="${x(i)}" y="${y(v) - 8}" fill="#cbd5e1" font-size="11" text-anchor="middle">${FMT[key](v)}</text>`).join('')}`;
+}
+
+(async () => {
+  const u = PB.user.get();
+  if (!u) { $('restore').style.display = ''; return; }
+  try { data = await PB.api('/api/users/me/history'); }
+  catch (e) {
+    $('who').innerHTML = `<span class="error">${PB.esc(e.message)}</span>`;
+    if (e.status === 401) { $('restore').style.display = ''; }
+    return;
+  }
+  $('title').textContent = `${data.user.nickname} 님의 기록`;
+  $('who').textContent = `등록 ${PB.fmtTime(data.user.createdAt)} · 세션 ${data.sessions.length}개 (제출 ${data.submittedCount}개)`;
+  ['listCard', 'tokenCard'].forEach(id => $(id).style.display = '');
+  $('showToken').onclick = () => { $('token').textContent = u.token; };
+  $('rows').innerHTML = data.sessions.length === 0 ? '<tr><td colspan="11" class="muted">아직 세션이 없습니다. 홈에서 문제를 풀어 보세요.</td></tr>'
+    : data.sessions.slice().reverse().map(s => `<tr><td>${s.sessionId}</td><td>${PB.fmtTime(s.submittedAt || s.startedAt)}</td><td>${PB.esc(s.problemTitle)}</td>
+      <td><code>${PB.esc(s.model)}</code> ${PB.dataBadge(s.simulated)}</td><td>${s.status === 'SUBMITTED' ? PB.fmtPct(s.passRate) : PB.statusBadge(s.status)}</td>
+      <td>${PB.fmtNum(s.totalTokens)}</td><td>${PB.fmtUsd(s.costUsd)}</td><td>${PB.fmtDuration(s.durationMs)}</td><td>${s.promptCount}</td>
+      <td>${s.status === 'SUBMITTED' ? PB.verifiedBadge(s.verified ? 'SERVER' : 'BROWSER', s.gradeMismatch) : ''}</td>
+      <td><a href="/${s.status === 'SUBMITTED' ? 'report' : 'solve'}.html?session=${s.sessionId}">${s.status === 'SUBMITTED' ? '리포트' : '이어서 풀기'}</a></td></tr>`).join('');
+  if (data.byModel.length) {
+    $('modelCard').style.display = '';
+    $('models').innerHTML = data.byModel.map(m => `<tr><td><code>${PB.esc(m.model)}</code></td><td>${m.sessions}</td><td>${PB.fmtPct(m.avgPassRate)}</td>
+      <td>${PB.fmtNum(Math.round(m.avgTokens))}</td><td>${PB.fmtUsd(m.avgCostUsd)}</td><td>${PB.fmtDuration(m.avgDurationMs)}</td></tr>`).join('');
+  }
+  if (data.submittedCount >= 1) {
+    $('trendCard').style.display = '';
+    $('trends').innerHTML = data.trends.length === 0 ? '<span class="muted">제출 세션이 2개 이상이면 추이를 보여 줍니다.</span>'
+      : data.trends.map(t => {
+        const better = t.changePct == null ? null : (t.lowerIsBetter ? t.changePct < 0 : t.changePct > 0);
+        const f = FMT[t.metric];
+        return `<div class="stat"><div class="k">${PB.esc(t.label)}</div><div class="v">${f(t.firstHalfAvg)} → ${f(t.secondHalfAvg)}</div>
+          <div class="k">${t.changePct == null ? '' : `<span class="badge ${better ? 'ok' : t.changePct === 0 ? '' : 'bad'}">${t.changePct > 0 ? '+' : ''}${t.changePct}%</span>`}</div></div>`;
+      }).join('');
+    $('metric').onchange = drawChart;
+    drawChart();
+  }
+})();
+</script>
+</body>
+</html>

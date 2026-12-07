@@ -1,0 +1,271 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>풀이 — PromptBench</title>
+<link rel="stylesheet" href="/css/style.css">
+<link rel="icon" href="data:,">
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="/">PromptBench</a>
+  <span id="title" style="font-weight:700"></span> <span id="dataBadge"></span>
+  <div class="meters">
+    <span>⏱ <b id="timer">00:00</b></span>
+    <span>토큰 <b id="tokens">0</b> <span class="muted" id="tokenSplit"></span></span>
+    <span>비용(추정) <b id="cost">$0.000000</b></span>
+    <span>프롬프트 <b id="prompts">0</b></span>
+  </div>
+</header>
+<div class="solve">
+  <section class="left">
+    <div class="problem">
+      <h2 id="ptitle"></h2>
+      <div class="muted" id="pmeta"></div>
+      <div class="desc" id="pdesc" style="margin-top:8px"></div>
+      <div class="example-row">
+        <div class="preview-col">
+          <div class="preview-bar">실행 화면 <span class="muted" id="previewLabel"></span>
+            <button type="button" data-page="home">홈</button>
+            <button type="button" data-page="list">메뉴</button>
+            <button type="button" data-page="list-empty">빈 목록</button>
+            <button type="button" data-page="detail">상세</button>
+          </div>
+          <iframe id="preview" title="실행 화면" sandbox="allow-scripts allow-same-origin"></iframe>
+        </div>
+      </div>
+    </div>
+    <div class="work">
+      <div class="editor-col">
+        <div class="file-tabs" id="fileTabs">
+          <button type="button" data-file="html" class="on">HTML</button>
+          <button type="button" data-file="css">CSS</button>
+          <button type="button" data-file="jsp">JSP</button>
+        </div>
+        <div class="editor-wrap"><div id="editor"></div></div>
+      </div>
+    </div>
+    <div class="toolbar">
+      <button id="submitBtn">제출 (채점)</button>
+      <span class="muted" id="runStatus"></span>
+    </div>
+  </section>
+  <aside class="right">
+    <div class="chat-log" id="chatLog"></div>
+    <div class="chat-input">
+      <textarea id="msg" placeholder="AI에게 질문하세요. (Ctrl+Enter 전송)"></textarea>
+      <div class="row" style="margin-top:6px">
+        <label class="muted"><input type="checkbox" id="includeCode"> 현재 코드 함께 보내기</label>
+        <button id="sendBtn" style="margin-left:auto">보내기</button>
+      </div>
+    </div>
+  </aside>
+</div>
+<script src="/js/common.js"></script>
+<script src="/js/runner.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const sessionId = PB.q('session');
+let session, problem, editor, fallback, timerHandle, previewTimer;
+const pasteKey = `pb.paste.${sessionId}`, codeKey = `pb.code.${sessionId}`;
+let paste = JSON.parse(localStorage.getItem(pasteKey) || '{"count":0,"chars":0}');
+const LANG = { html: 'html', css: 'css', jsp: 'html' };
+const DEFAULT_FILES = {
+  html: '<!doctype html>\n<html lang="ko">\n<head>\n<meta charset="utf-8">\n<title></title>\n</head>\n<body>\n\n</body>\n</html>\n',
+  css: 'body {\n  font-family: sans-serif;\n  margin: 0;\n}\n',
+  jsp: '<%-- 이 내용이 body 끝에 붙습니다. 예시 값은 ${이름} 으로 넣습니다. --%>\n'
+};
+let files = { ...DEFAULT_FILES };
+let activeFile = 'html';
+let viewPage = null;
+
+function loadFiles(raw) {
+  if (raw && PBRunner.isBundle(raw)) {
+    try {
+      const o = JSON.parse(raw);
+      return { html: o.html || '', css: o.css || '', jsp: o.jsp || '' };
+    } catch { /* 기본 파일 */ }
+  }
+  return { ...DEFAULT_FILES };
+}
+
+function getCode() {
+  if (editor) files[activeFile] = editor.getValue();
+  else if (fallback) files[activeFile] = fallback.value;
+  return JSON.stringify(files);
+}
+function saveCode() { localStorage.setItem(codeKey, getCode()); }
+function recordPaste(chars) { paste.count++; paste.chars += chars; localStorage.setItem(pasteKey, JSON.stringify(paste)); }
+
+function showPreview() {
+  const raw = viewPage || 'home';
+  const empty = raw === 'list-empty';
+  const page = empty ? 'list' : raw;
+  const data = {
+    page,
+    cafeName: '미리보기 카페',
+    shopName: '미리보기 카페',
+    notice: '오늘 준비한 음료가 있습니다',
+    items: empty ? [] : [{ name: '아메리카노', price: '4500원' }, { name: '카페라떼', price: '5000원' }],
+    selectedName: '아메리카노',
+    selectedPrice: '4500원',
+    selectedDesc: '에스프레소와 물'
+  };
+  $('previewLabel').textContent = (empty ? '빈 목록' : page) + ' · 미리보기 데이터';
+  try {
+    $('preview').srcdoc = withNav(PBRunner.renderBundle(getCode(), [data]));
+  } catch (e) {
+    $('preview').srcdoc = '<p style="font-family:sans-serif">' + PB.esc(e.message) + '</p>';
+  }
+}
+
+function withNav(html) {
+  const endBody = '<' + '/body>';
+  const endScript = '<' + '/script>';
+  const script = '<script>document.addEventListener("click",function(e){var a=e.target.closest&&e.target.closest("a");if(!a)return;var t=(a.textContent||"").replace(/\\s/g,"");var page=null;if(t.indexOf("홈")>=0)page="home";else if(t.indexOf("상세")>=0)page="detail";else if(t.indexOf("메뉴")>=0||t.indexOf("목록")>=0)page="list";if(!page)return;e.preventDefault();parent.postMessage({pbPage:page},"*");});' + endScript;
+  return html.includes(endBody) ? html.replace(endBody, script + endBody) : html + script;
+}
+window.addEventListener('message', ev => {
+  if (!ev.data || !ev.data.pbPage) return;
+  viewPage = ev.data.pbPage;
+  showPreview();
+});
+
+function schedulePreview() {
+  clearTimeout(previewTimer);
+  previewTimer = setTimeout(showPreview, 200);
+}
+
+function showFile(name) {
+  if (editor) files[activeFile] = editor.getValue();
+  else if (fallback) files[activeFile] = fallback.value;
+  activeFile = name;
+  document.querySelectorAll('#fileTabs button').forEach(b => b.classList.toggle('on', b.dataset.file === name));
+  if (editor) {
+    const model = editor.getModel();
+    model.setValue(files[name]);
+    monaco.editor.setModelLanguage(model, LANG[name]);
+  } else if (fallback) fallback.value = files[name];
+  saveCode();
+}
+
+function initEditor() {
+  return new Promise(resolve => {
+    const useFallback = () => {
+      if (editor || fallback) return resolve();
+      $('editor').innerHTML = '';
+      fallback = document.createElement('textarea');
+      fallback.id = 'editorFallback'; fallback.spellcheck = false; fallback.value = files.html;
+      fallback.addEventListener('paste', e => recordPaste((e.clipboardData?.getData('text') || '').length));
+      fallback.addEventListener('input', () => { saveCode(); schedulePreview(); });
+      $('editor').appendChild(fallback);
+      resolve();
+    };
+    const timeout = setTimeout(useFallback, 6000);
+    const s = document.createElement('script');
+    s.src = '/vendor/monaco/vs/loader.js';
+    s.onerror = () => { clearTimeout(timeout); useFallback(); };
+    s.onload = () => {
+      require.config({ paths: { vs: '/vendor/monaco/vs' } });
+      require(['vs/editor/editor.main'], () => {
+        clearTimeout(timeout);
+        if (fallback) return resolve();
+        editor = monaco.editor.create($('editor'), { value: files.html, language: 'html', theme: 'vs-dark',
+          automaticLayout: true, minimap: { enabled: false }, fontSize: 14 });
+        editor.onDidPaste(e => recordPaste(editor.getModel().getValueInRange(e.range).length));
+        editor.onDidChangeModelContent(() => { saveCode(); schedulePreview(); });
+        resolve();
+      });
+    };
+    document.head.appendChild(s);
+  });
+}
+
+function updateMeters(s) {
+  session = s;
+  $('tokens').textContent = PB.fmtNum(s.totalTokens);
+  $('tokenSplit').textContent = `(입력 ${PB.fmtNum(s.promptTokens)} / 출력 ${PB.fmtNum(s.completionTokens)})`;
+  $('cost').textContent = PB.fmtUsd(s.costUsd);
+  $('prompts').textContent = s.promptCount;
+}
+
+function addMessage(role, text, meta) {
+  const div = document.createElement('div');
+  div.className = 'msg ' + role;
+  div.innerHTML = `<div class="who">${role === 'user' ? '나' : 'AI'}</div><div class="bubble">${role === 'assistant' ? PB.renderMarkdownLite(text) : PB.esc(text)}</div>${meta ? `<div class="meta">${meta}</div>` : ''}`;
+  $('chatLog').appendChild(div);
+  $('chatLog').scrollTop = $('chatLog').scrollHeight;
+  return div;
+}
+
+function promptMeta(p) {
+  return `입력 ${p.promptTokens} · 출력 ${p.completionTokens} 토큰${p.reasoningTokens ? ` (추론 ${p.reasoningTokens})` : ''}${p.cachedTokens ? ` · 캐시 ${p.cachedTokens}` : ''} · ${p.latencyMs}ms · ${PB.fmtUsd(p.costUsd)}${p.costSource === 'API' ? '(실청구)' : p.costSource && p.costSource.startsWith('단가표') ? '(추정)' : ''}${p.simulated ? (session && !session.simulated ? ' · <span class="badge mock">모의 응답</span>' : ' · 모의 데이터') : ''}${!p.simulated && session && p.model && p.model !== session.model ? ' · 대체 모델 ' + PB.esc(p.model) + ' 응답' : ''}`;
+}
+
+async function send() {
+  const message = $('msg').value.trim();
+  if (!message || session.status !== 'IN_PROGRESS') return;
+  const code = $('includeCode').checked ? getCode() : null;
+  $('sendBtn').disabled = true; $('msg').value = '';
+  addMessage('user', message + (code ? '\n\n(현재 코드 첨부)' : ''));
+  const waiting = addMessage('assistant', '생각하는 중…');
+  try {
+    const r = await PB.api(`/api/sessions/${sessionId}/chat`, { method: 'POST', body: { message, code } });
+    waiting.remove();
+    addMessage('assistant', r.prompt.assistantMessage, promptMeta(r.prompt));
+    updateMeters(r.session);
+  } catch (e) {
+    waiting.querySelector('.bubble').innerHTML = `<span class="error">오류: ${PB.esc(e.message)}</span>`;
+  } finally { $('sendBtn').disabled = false; }
+}
+
+async function submit() {
+  if (!confirm('제출하면 타이머가 멈추고 숨은 테스트로 채점합니다. 제출할까요?')) return;
+  $('submitBtn').disabled = true;
+  try {
+    const t = await PB.api(`/api/sessions/${sessionId}/test-inputs`);
+    const outputs = await PBRunner.runAll(getCode(), t.functionName, t.inputs, {
+      timeoutMs: 2000, onProgress: (d, n) => $('runStatus').textContent = `브라우저 미리보기 채점 중… ${d}/${n}` });
+    $('runStatus').textContent = '서버에서 다시 채점하는 중… (최종 결과)';
+    await PB.api(`/api/sessions/${sessionId}/submit`, { method: 'POST',
+      body: { code: getCode(), outputs: outputs.map(({ logs, ...o }) => o), pasteCount: paste.count, pastedChars: paste.chars } });
+    localStorage.removeItem(codeKey); localStorage.removeItem(pasteKey);
+    location.href = `/report.html?session=${sessionId}`;
+  } catch (e) { alert('제출 실패: ' + e.message); $('submitBtn').disabled = false; }
+}
+
+(async () => {
+  try {
+    session = await PB.api(`/api/sessions/${sessionId}`);
+    if (session.status === 'SUBMITTED') { location.href = `/report.html?session=${sessionId}`; return; }
+    problem = await PB.api(`/api/problems/${session.problemId}`);
+  } catch (e) { document.body.innerHTML = `<main><div class="card error">${PB.esc(e.message)} <a href="/">홈으로</a></div></main>`; return; }
+  $('title').textContent = problem.summary.title;
+  $('dataBadge').innerHTML = PB.dataBadge(session.simulated);
+  $('ptitle').textContent = problem.summary.title;
+  $('pmeta').textContent = `${problem.summary.category} · HTML · CSS · JSP · 숨은 테스트 ${problem.hiddenTestCount}개 · 기준 토큰 ${problem.baselineTokens} · 모델 ${session.model}${session.reasoningEffort ? ' · 추론 ' + session.reasoningEffort : ''}`;
+  $('pdesc').textContent = problem.description;
+  updateMeters(session);
+  const started = new Date(session.startedAt).getTime();
+  const tick = () => $('timer').textContent = PB.fmtDuration(Date.now() - started);
+  tick(); timerHandle = setInterval(tick, 1000);
+  const history = await PB.api(`/api/sessions/${sessionId}/prompts`);
+  if (history.length === 0) addMessage('assistant', '안녕하세요! 문제 풀이를 도와드릴게요. 모든 질문은 시간·토큰과 함께 기록됩니다.' + (session.simulated ? '\n(지금은 모의 모드라 정해진 답변만 해요. "힌트", "코드 보여줘" 등을 써 보세요.)' : ''));
+  history.forEach(p => { addMessage('user', p.userMessage); addMessage('assistant', p.assistantMessage, promptMeta(p)); });
+  files = loadFiles(localStorage.getItem(codeKey) || problem.starterCode);
+  await initEditor();
+  $('fileTabs').onclick = ev => { const b = ev.target.closest('button'); if (b) showFile(b.dataset.file); };
+  document.querySelector('.preview-bar').onclick = ev => {
+    const b = ev.target.closest('button[data-page]');
+    if (!b) return;
+    viewPage = b.dataset.page;
+    showPreview();
+  };
+  showPreview();
+  $('sendBtn').onclick = send;
+  $('msg').addEventListener('keydown', e => { if (e.key === 'Enter' && e.ctrlKey) send(); });
+  $('submitBtn').onclick = submit;
+})();
+</script>
+</body>
+</html>

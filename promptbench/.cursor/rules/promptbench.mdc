@@ -1,0 +1,42 @@
+---
+description: PromptBench(AI 협업 코딩 측정 플랫폼) 프로젝트 규칙
+globs: promptbench/**
+alwaysApply: true
+---
+
+# PromptBench 프로젝트 규칙
+
+## 개요
+- AI가 낸 JavaScript 문제를 사용자가 **앱 안의 AI 채팅만으로** 풀고, 프롬프트별 시간·토큰·비용을 측정한다.
+- PRD: `docs/PRD.md`. 측정 지표는 `README.md` 의 "측정 지표 정의"가 최신 기준이다.
+
+## 기술 스택
+- Spring Boot 3.5 (Java, `options.release = 21`), Gradle Wrapper 9.x. **툴체인으로 JDK 다운로드를 강제하지 않는다.**
+- Spring Data JPA + H2 파일 DB(`./data/promptbench`). 스키마는 `ddl-auto=update`.
+- LLM: OpenRouter(OpenAI 호환 `/chat/completions`). 키는 환경 변수 `OPENROUTER_API_KEY` 또는 `.env`.
+- 프론트: `src/main/resources/static` 의 순수 HTML/JS. Monaco 는 CDN, 실패 시 textarea 로 대체.
+
+## 패키지 구조 (`com.promptbench`)
+- `config` 설정 바인딩 / `llm` LLM 클라이언트(OpenRouter, Mock) / `domain` 엔티티·리포지토리
+- `service` 비즈니스 로직 / `grading` 채점(JSON 비교) / `web` REST 컨트롤러·DTO
+
+## 반드시 지킬 것
+1. **토큰은 추정하지 않는다.** 실제 모드에서는 API 응답 `usage.prompt_tokens`, `usage.completion_tokens` 만 쓴다.
+2. 모의 모드 값은 항상 `simulated=true` 로 저장하고, UI·리포트에 **"모의 데이터"** 라벨을 붙인다.
+3. 풀이 중에는 숨은 테스트의 **기대값·참조 해답을 클라이언트에 보내지 않는다.** (입력만 `/test-inputs`)
+4. 사용자 코드는 브라우저 Web Worker 에서만 실행한다. 서버에서 사용자 코드를 `eval` 하지 않는다.
+5. 새 LLM 호출 경로를 만들면 반드시 `PromptLog` 같은 측정 기록을 남긴다.
+6. UI 문구, 오류 메시지, 문서는 한국어로 쓴다. 코드 식별자는 영어.
+7. API 키·`.env`·`data/` 는 커밋하지 않는다.
+8. 모델 가격·지원 기능은 `src/main/resources/models.json` 한 곳에서 관리하고, 바꿀 때는 OpenRouter `/api/v1/models` 에서 확인한 날짜를 `verifiedAt` 에 적는다. 확인하지 않은 성능 주장은 쓰지 않는다.
+9. 추천(`RecommendationService`)은 LLM 없이 동작해야 한다(모의 모드 지원). AI 코칭 토큰은 세션 측정 토큰과 섞지 않는다.
+10. 채점의 최종 결과는 서버 재채점(`GradingService`/`JsSandbox`)이다. 샌드박스 Context 에 호스트·IO·스레드·프로세스 접근을 열지 않는다.
+11. 효율 점수 공식을 바꾸면 `EfficiencyCalculator` 주석·`EfficiencyCalculatorTest`·README 5장을 같이 고친다.
+
+## 테스트
+- `gradlew.bat test` (Windows) / `./gradlew test`.
+- 새 기능은 단위 테스트 + 필요하면 `SessionFlowIntegrationTest` 처럼 MockMvc 통합 테스트를 추가한다.
+- 통합 테스트는 `promptbench.llm.mode=mock`, `mock-delay-ms=0`, 인메모리 H2 를 쓴다.
+
+## 작업 기록
+- AI 와 작업한 내용은 `docs/AI_LOG.md` 에 시간순으로 남긴다. 실제로 있었던 일만 쓴다.

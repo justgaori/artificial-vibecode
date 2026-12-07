@@ -234,6 +234,7 @@ public class SessionService {
             s.setGradeMismatch(false);
             s.setGradeMismatchCount(0);
         }
+        boolean scoreSite = "SITE8".equals(s.getGradingSource());
         s.setBrowserPassedCount(browserPassed);
         try {
             s.setBrowserResultsJson(mapper.writeValueAsString(browser));
@@ -256,6 +257,7 @@ public class SessionService {
             s.setResultsJson("[]");
         }
         s.setStatus(SessionStatus.SUBMITTED);
+        if (scoreSite) applyScore(s, mapper.valueToTree(results));
         return sessions.save(s);
     }
 
@@ -276,7 +278,7 @@ public class SessionService {
 
     /** 사용자 기록: 등록 사용자의 모든 세션(오래된 순). */
     public List<SolveSession> history(Long userId) {
-        return sessions.findByUserIdOrderByIdAsc(userId).stream().filter(x -> !x.isExcluded()).toList();
+        return sessions.findByUserIdOrderByIdAsc(userId).stream().filter(x -> !x.isExcluded()).map(this::ensureScore).toList();
     }
 
     public int baseline(Problem p) {
@@ -364,22 +366,48 @@ public class SessionService {
         return out;
     }
 
-    /** 리더보드: 통과율 100% 세션을 토큰 적은 순 → 시간 순으로, 나머지는 그 뒤에 통과율 순. 종합 점수는 없다. */
-    public List<SolveSession> leaderboard(Long problemId) {
-        List<SolveSession> list = new ArrayList<>(sessions.findByProblemIdAndStatus(problemId, SessionStatus.SUBMITTED).stream()
-                .filter(SessionService::onLeaderboard).toList());
-        list.sort(Comparator.<SolveSession>comparingInt(x -> x.getPassRate() >= 1.0 ? 0 : 1)
-                .thenComparing(Comparator.comparingDouble(SolveSession::getPassRate).reversed())
-                .thenComparingInt(SolveSession::getTotalTokens)
-                .thenComparingLong(SolveSession::getDurationMs));
-        return list;
-    }
 
     public List<SolveSession> recent() { return sessions.findTop20ByOrderByIdDesc().stream().filter(x -> !x.isExcluded()).toList(); }
 
-    /** 리더보드 조건: 제외 표시가 없고, 모의 대체 답변이 없고, 실제 모드라면 AI 토큰을 1개 이상 쓴 세션. */
-    public static boolean onLeaderboard(SolveSession s) {
-        return !s.isExcluded() && !s.isMockFallback() && (s.isSimulated() || s.getTotalTokens() > 0);
+
+    /** SITE8 세션 점수가 없거나 옛 버전이면 저장된 스크린샷으로 다시 계산해 저장한다(Gemini 호출 없음). */
+    public SolveSession ensureScore(SolveSession s) {
+        if (s.getStatus() != SessionStatus.SUBMITTED || !"SITE8".equals(s.getGradingSource())) return s;
+        if (com.promptbench.grading.ScoreCalculator.VERSION.equals(s.getScoreVersion())) return s;
+        applyScore(s, results(s));
+        return sessions.save(s);
+    }
+
+    private void applyScore(SolveSession s, JsonNode results) {
+        java.nio.file.Path dir = com.promptbench.grading.SiteShot.shotDir(s.getId());
+        List<com.promptbench.grading.ScoreCalculator.Screen> screens = new ArrayList<>();
+        for (JsonNode r : results) {
+            JsonNode args = r.get("args");
+            JsonNode data = args != null && args.isArray() && !args.isEmpty() ? args.get(0) : args;
+            String page = data == null ? "page" : data.path("page").asText("page");
+            String name = page.replaceAll("[^a-z0-9]", "");
+            if (name.isEmpty()) name = "page";
+            screens.add(new com.promptbench.grading.ScoreCalculator.Screen(page, r.path("passed").asBoolean(),
+                    readPng(dir.resolve(name + r.path("index").asInt() + ".png"))));
+        }
+        String refLabel = com.promptbench.grading.SiteShot.refSourceLabel(s.getId());
+        if (refLabel == null) refLabel = "제출 당시 캡처(출처 기록 없음)";
+        var result = com.promptbench.grading.ScoreCalculator.score(screens, readPng(dir.resolve("ref.png")), refLabel);
+        s.setScore(result.total());
+        s.setScoreVersion(result.version());
+        try {
+            s.setScoreJson(mapper.writeValueAsString(result));
+        } catch (Exception e) {
+            s.setScoreJson(null);
+        }
+    }
+
+    private static java.awt.image.BufferedImage readPng(java.nio.file.Path p) {
+        try {
+            return java.nio.file.Files.exists(p) ? javax.imageio.ImageIO.read(p.toFile()) : null;
+        } catch (java.io.IOException e) {
+            return null;
+        }
     }
 
     /** 규칙 기반 추천 (모의 모드에서도 동작). */
@@ -460,7 +488,7 @@ public class SessionService {
                     자바스크립트 함수로 감싸지 않는다. HTML에는 header, nav, main, footer 가 있고, 화면은 page 값 home, list, detail 로 가른다.
                     JSP는 ${cafeName}, ${notice}, ${item.name}, ${item.price}, ${selectedName}, ${selectedPrice}, ${selectedDesc},
                     <%% if page == "home" %%>, <%% if page == "list" %%>, <%% if page == "detail" %%>, <%% if empty items %%>, <%% for item in items %%>, <%% end %%> 만 쓴다.
-                    각 구역은 빈 여백 없이 채우고, 머리글·메뉴·본문·바닥이 한 화면 높이 안에 보이게 높이를 준다.
+                    각 구역은 빈 여백 없이 채운다. body 높이를 100vh 같은 값으로 고정하거나 overflow:hidden 으로 넘치는 내용을 숨기지 않는다(JSP 내용은 </body> 바로 앞에 붙는다).
 
                     [과제] %s
                     %s

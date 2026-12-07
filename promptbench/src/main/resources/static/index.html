@@ -9,7 +9,7 @@
 <body>
 <header class="top">
   <a class="brand" href="/">PromptBench</a>
-  <nav><a href="/">홈</a><a href="/leaderboard.html">리더보드</a><a href="/history.html">내 기록</a><a href="/api/sessions/export.csv">CSV 내보내기</a></nav>
+  <nav><a href="/">홈</a><a href="/history.html">내 기록</a><a href="/api/sessions/export.csv">CSV 내보내기</a></nav>
 </header>
 <main>
   <div id="mode"></div>
@@ -48,7 +48,7 @@
 
   <div class="card">
     <h2>시연용 샘플 데이터</h2>
-    <p class="muted">리더보드·내 기록이 비어 있을 때 쓰세요. <b>지어낸 기록</b>이며 '[샘플]' 문제와 '샘플-' 닉네임, '모의' 배지로 표시됩니다. 닉네임을 등록해 두면 내 기록에도 샘플 3개가 들어갑니다.</p>
+    <p class="muted">내 기록이 비어 있을 때 쓰세요. <b>지어낸 기록</b>이며 '[샘플]' 문제와 '샘플-' 닉네임, '모의' 배지로 표시됩니다. 닉네임을 등록해 두면 내 기록에도 샘플 3개가 들어갑니다.</p>
     <button id="seedBtn" class="secondary">샘플 데이터 넣기</button> <span id="seedStatus" class="muted"></span>
   </div>
 
@@ -143,7 +143,7 @@ async function loadProblems() {
         <td>${p.id}</td><td>${PB.esc(p.title)} ${p.simulated ? PB.dataBadge(true) : ''}</td><td>${PB.esc(p.category)}</td>
         <td>${PB.statusBadge(p.status)}${p.status === 'REJECTED' ? `<div class="muted clip" title="${PB.esc(p.validationMessage || '')}">${PB.esc(p.validationMessage || '')}</div>` : ''}</td>
         <td class="muted">${PB.esc(p.model || '')}</td>
-        <td>${p.status === 'VALIDATED' ? `<button onclick="startSession(${p.id})">풀기 시작</button> <a href="/leaderboard.html?problem=${p.id}">순위</a>`
+        <td>${p.status === 'VALIDATED' ? `<button onclick="startSession(${p.id})">풀기 시작</button>`
               : p.status === 'PENDING_VALIDATION' ? `<button class="secondary" onclick="revalidate(${p.id})">검증 실행</button>` : ''}</td></tr>`).join('');
 }
 

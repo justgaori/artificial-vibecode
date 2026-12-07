@@ -123,11 +123,8 @@ class ServerGradingIntegrationTest {
         assertThat(rep2.get("browserResults").size()).isEqualTo(problemService.tests(p).size());
         assertThat(rep2.get("notes").toString()).contains("달랐습니다");
 
-        // 리더보드: 서버 기준 100% 만 순위, 검증 표시
-        JsonNode board = call(get("/api/leaderboard").param("problemId", String.valueOf(p.getId())), 200).get("entries");
-        assertThat(board.get(0).get("nickname").asText()).isEqualTo("정직");
-        assertThat(board.get(0).get("verified").asBoolean()).isTrue();
-        assertThat(board.get(1).get("rank").isNull()).isTrue();
+        // 리더보드는 2026-12-07 제거
+        mvc.perform(get("/api/leaderboard").param("problemId", String.valueOf(p.getId()))).andExpect(result -> assertThat(result.getResponse().getStatus()).isGreaterThanOrEqualTo(400));
     }
 
     @Test
@@ -167,10 +164,7 @@ class ServerGradingIntegrationTest {
         // 토큰 없이 기록 조회 → 401
         call(get("/api/users/me/history"), 401);
 
-        // 리더보드: 둘 다 100% → 효율 점수 높은 순 (채팅 안 한 b 가 먼저)
-        JsonNode board = call(get("/api/leaderboard").param("problemId", String.valueOf(p.getId())), 200).get("entries");
-        assertThat(board.get(0).get("sessionId").asLong()).isEqualTo(b.get("id").asLong());
-        assertThat(board.get(0).get("totalTokens").asInt()).isLessThanOrEqualTo(board.get(1).get("totalTokens").asInt());
-        assertThat(board.get(0).get("registered").asBoolean()).isTrue();
+        // 사이트 과제가 아니면 100점 점수는 없다
+        assertThat(h.get("sessions").get(0).get("score").isNull()).isTrue();
     }
 }

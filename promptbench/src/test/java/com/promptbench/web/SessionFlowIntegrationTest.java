@@ -27,7 +27,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * 모의 LLM 모드에서 문제 생성 → 검증 → 세션 시작 → 채팅 2회 → 제출 → 리포트 → 리더보드 전체 흐름.
+ * 모의 LLM 모드에서 문제 생성 → 검증 → 세션 시작 → 채팅 2회 → 제출 → 리포트 전체 흐름.
  */
 @SpringBootTest(properties = {
         // 이 테스트는 브라우저 결과로 채점하는 흐름(가짜 코드 + 실행 결과)을 검증한다. 서버 재채점은 ServerGradingIntegrationTest 에서.
@@ -150,28 +150,22 @@ class SessionFlowIntegrationTest {
         assertThat(report.get("dataLabel").asText()).isEqualTo("모의 데이터");
         assertThat(report.get("timeline").size()).isEqualTo(2);
         assertThat(report.get("session").get("totalTokens").asInt()).isEqualTo(pt + ct);
-        assertThat(report.get("leaderboardRank").asInt()).isEqualTo(1);
+        assertThat(report.get("score").isNull()).isTrue(); // 사이트 과제가 아니면 100점 점수 없음
         assertThat(report.get("testResults").size()).isEqualTo(tests.size());
         assertThat(report.get("notes").toString()).contains("모의 데이터").contains("붙여넣기");
 
-        // 7) 두 번째 사용자: AI 없이 풀었지만 1개 틀림 → 순위 없음, 첫 번째 사용자가 1위 유지
+        // 7) 두 번째 사용자: AI 없이 풀었지만 1개 틀림 → 통과율 100% 미만
         long sid2 = postJson("/api/sessions", java.util.Map.of("problemId", problemId, "nickname", "친구"), 201).get("id").asLong();
         JsonNode sub2 = postJson("/api/sessions/" + sid2 + "/submit",
                 java.util.Map.of("code", "...", "outputs", correctOutputs(tests, 0)), 200);
         assertThat(sub2.get("passRate").asDouble()).isLessThan(1.0);
 
-        // 세 번째 사용자: 채팅 1회로 100% → 토큰이 더 적어 1위
+        // 세 번째 사용자: 채팅 1회로 100%
         long sid3 = postJson("/api/sessions", java.util.Map.of("problemId", problemId, "nickname", "효율왕"), 201).get("id").asLong();
         postJson("/api/sessions/" + sid3 + "/chat", java.util.Map.of("message", "코드"), 200);
         postJson("/api/sessions/" + sid3 + "/submit", java.util.Map.of("code", "...", "outputs", correctOutputs(tests, -1)), 200);
 
-        JsonNode board = call(get("/api/leaderboard").param("problemId", String.valueOf(problemId)), 200);
-        JsonNode entries = board.get("entries");
-        assertThat(entries).hasSize(3);
-        assertThat(entries.get(0).get("nickname").asText()).isEqualTo("효율왕");
-        assertThat(entries.get(0).get("rank").asInt()).isEqualTo(1);
-        assertThat(entries.get(1).get("nickname").asText()).isEqualTo("가온");
-        assertThat(entries.get(2).get("rank").isNull()).isTrue();
+        assertThat(call(get("/api/sessions/" + sid3 + "/report"), 200).get("session").get("passRate").asDouble()).isEqualTo(1.0);
 
         // 8) 리플레이: 공개 동의 세션만
         call(get("/api/sessions/" + sid + "/replay"), 200);

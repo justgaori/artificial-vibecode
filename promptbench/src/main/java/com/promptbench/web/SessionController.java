@@ -92,12 +92,10 @@ public class SessionController {
         Problem p = s.getProblem();
         List<PromptView> timeline = sessions.logs(id).stream().map(PromptView::of).toList();
         JsonNode results = s.getStatus() == SessionStatus.SUBMITTED ? sessions.results(s) : null;
-        Integer rank = null;
-        if (s.getStatus() == SessionStatus.SUBMITTED) {
-            List<SolveSession> board = sessions.leaderboard(p.getId());
-            for (int i = 0; i < board.size(); i++) {
-                if (board.get(i).getId().equals(s.getId())) { rank = s.getPassRate() >= 1.0 ? i + 1 : null; break; }
-            }
+        if (s.getStatus() == SessionStatus.SUBMITTED) s = sessions.ensureScore(s);
+        JsonNode score = null;
+        if (s.getScoreJson() != null) {
+            try { score = new com.fasterxml.jackson.databind.ObjectMapper().readTree(s.getScoreJson()); } catch (Exception ignored) { score = null; }
         }
         List<String> notes = new ArrayList<>();
         if (s.isSimulated()) {
@@ -114,11 +112,11 @@ public class SessionController {
             notes.add("비용은 실제 청구액이 아니라 단가표 기준 추정입니다(입력·출력 토큰 × 모델 단가).");
         }
         if (s.isMockFallback()) {
-            notes.add("실제 AI 호출이 실패해 모의 답변으로 대신한 메시지가 있습니다. 그 답변의 토큰·비용은 모의 값이고, 이 세션은 리더보드에서 빠집니다.");
+            notes.add("실제 AI 호출이 실패해 모의 답변으로 대신한 메시지가 있습니다. 그 답변의 토큰·비용은 모의 값입니다.");
         }
         String answered = answeredModel(s, logList);
         if (answered != null) notes.add("고른 모델 " + s.getModel() + " 이(가) 응답하지 못해 " + answered + " 이(가) 대신 답했습니다.");
-        if (s.isExcluded()) notes.add("이 세션은 리더보드와 내 기록에서 뺐습니다: " + (s.getExcludedReason() == null ? "관리자 제외" : s.getExcludedReason()));
+        if (s.isExcluded()) notes.add("이 세션은 내 기록과 최근 목록에서 뺐습니다: " + (s.getExcludedReason() == null ? "관리자 제외" : s.getExcludedReason()));
         String refSource = com.promptbench.grading.SiteShot.refSourceLabel(id);
         if (refSource != null) notes.add("참고 사이트 스크린샷: " + refSource + ".");
         if (logList.stream().anyMatch(l -> "API".equals(l.getCostSource()))) {
@@ -142,10 +140,13 @@ public class SessionController {
         } else if ("BROWSER".equals(s.getGradingSource())) {
             notes.add("서버 재채점이 꺼져 있거나 사용할 수 없어 브라우저 결과로 채점했습니다(검증 안 됨).");
         }
-        notes.add("소요 시간 = 제출 시각 − 시작 시각 (일시정지 없음). 앱 밖에서 사용한 AI 는 측정되지 않습니다. 종합 점수는 계산하지 않고, 피드백만 제공합니다.");
+        notes.add("소요 시간 = 제출 시각 − 시작 시각 (일시정지 없음). 앱 밖에서 사용한 AI 는 측정되지 않습니다.");
+        notes.add(score != null
+                ? "점수(100점) = 화면 통과 60 + 구간 완성도 25 + 참고 배치 유사도 15. 서버 재채점 스크린샷으로만 계산하며, 토큰·프롬프트 수·시간은 점수에 넣지 않고 측정값으로만 보여 줍니다."
+                : "이 세션은 사이트 과제가 아니어서 100점 점수를 계산하지 않고, 통과율과 측정값만 보여 줍니다.");
         if (s.getPasteCount() > 0) notes.add("에디터 붙여넣기 " + s.getPasteCount() + "회(" + s.getPastedChars() + "자)가 감지되었습니다. AI 채팅 응답을 붙여넣은 것도 포함됩니다.");
         return new Report(SessionView.of(s), ProblemController.view(problems, sessions, p), timeline, results,
-                s.getCode(), sessions.baseline(p), pricing.isRegistered(s.getModel()), rank,
+                s.getCode(), sessions.baseline(p), pricing.isRegistered(s.getModel()), score,
                 s.isSimulated() ? "모의 데이터" : "실측 데이터", notes,
                 null,
                 s.getStatus() == SessionStatus.SUBMITTED ? sessions.browserResults(s) : null);
@@ -177,22 +178,6 @@ public class SessionController {
         if (s.getStatus() != SessionStatus.SUBMITTED) throw new ApiExceptionHandler.ForbiddenException("제출을 마친 세션만 다시 볼 수 있습니다.");
         return Map.of("session", SessionView.of(s),
                 "prompts", sessions.logs(id).stream().map(PromptView::of).toList());
-    }
-
-    @GetMapping("/leaderboard")
-    public Leaderboard leaderboard(@RequestParam Long problemId) {
-        Problem p = problems.get(problemId);
-        List<SolveSession> board = sessions.leaderboard(problemId);
-        List<LeaderboardEntry> entries = new ArrayList<>();
-        int rank = 0;
-        for (SolveSession s : board) {
-            Integer r = s.getPassRate() >= 1.0 ? ++rank : null;
-            entries.add(new LeaderboardEntry(r, s.getId(), s.getNickname(), s.getModel(), s.isSimulated(),
-                    s.getPassRate(), s.getTotalTokens(), s.getDurationMs(), s.getCostUsd(), s.getPromptCount(),
-                    s.getEfficiencyScore(), s.isShareReplay(), s.isServerVerified(), s.isGradeMismatch(), s.getUserId() != null,
-                    answeredModel(s, sessions.logs(s.getId()))));
-        }
-        return new Leaderboard(ProblemSummary.of(p), entries);
     }
 
     /** (P2 일부) 제출된 세션 전체 CSV 내보내기. 엑셀 한글 깨짐 방지를 위해 BOM 포함. */

@@ -8,7 +8,7 @@
 <body>
 <header class="top">
   <a class="brand" href="/">PromptBench</a>
-  <nav><a href="/">홈</a><a href="/leaderboard.html">리더보드</a><a href="/history.html">내 기록</a></nav>
+  <nav><a href="/">홈</a><a href="/history.html">내 기록</a></nav>
 </header>
 <main>
   <div id="mode"></div>
@@ -26,7 +26,7 @@
     <div class="row" style="margin-top:12px">
       <label>그래프 <select id="metric">
         <option value="totalTokens">토큰</option><option value="costUsd">비용</option>
-        <option value="durationMs">소요 시간</option><option value="passRate">통과율</option></select></label>
+        <option value="durationMs">소요 시간</option><option value="passRate">화면 통과율</option><option value="score">점수</option></select></label>
     </div>
     <svg id="chart" width="100%" height="220" viewBox="0 0 800 220" preserveAspectRatio="none" style="background:var(--panel);border-radius:8px;margin-top:8px"></svg>
   </div>
@@ -36,7 +36,7 @@
   </div>
   <div class="card" id="listCard" style="display:none">
     <h2>세션 목록</h2>
-    <table><thead><tr><th>#</th><th>제출</th><th>문제</th><th>모델</th><th>통과율</th><th>토큰</th><th>비용(추정)</th><th>시간</th><th>프롬프트</th><th>채점</th><th></th></tr></thead><tbody id="rows"></tbody></table>
+    <table><thead><tr><th>#</th><th>제출</th><th>문제</th><th>모델</th><th>점수</th><th>화면 통과율</th><th>토큰</th><th>비용(추정)</th><th>시간</th><th>프롬프트</th><th>채점</th><th></th></tr></thead><tbody id="rows"></tbody></table>
   </div>
   <div class="card" id="tokenCard" style="display:none">
     <h2>다른 브라우저에서 쓰기</h2>
@@ -49,7 +49,7 @@
 const $ = id => document.getElementById(id);
 PB.renderModeBanner($('mode'));
 let data;
-const FMT = { totalTokens: PB.fmtNum, costUsd: PB.fmtUsd, durationMs: PB.fmtDuration, passRate: PB.fmtPct };
+const FMT = { totalTokens: PB.fmtNum, costUsd: PB.fmtUsd, durationMs: PB.fmtDuration, passRate: PB.fmtPct, score: v => v + '점' };
 
 $('restoreBtn').onclick = async () => {
   const token = $('tokenInput').value.trim();
@@ -65,7 +65,7 @@ function drawChart() {
   const svg = $('chart');
   if (pts.length === 0) { svg.innerHTML = ''; return; }
   const vals = pts.map(s => Number(s[key]) || 0);
-  const max = Math.max(...vals, key === 'passRate' ? 1 : key === 'efficiencyScore' ? 100 : 0) || 1;
+  const max = Math.max(...vals, key === 'passRate' ? 1 : key === 'efficiencyScore' || key === 'score' ? 100 : 0) || 1;
   const W = 800, H = 220, P = 30;
   const x = i => pts.length === 1 ? W / 2 : P + i * (W - 2 * P) / (pts.length - 1);
   const y = v => H - P - (v / max) * (H - 2 * P);
@@ -89,9 +89,9 @@ function drawChart() {
   $('who').textContent = `등록 ${PB.fmtTime(data.user.createdAt)} · 세션 ${data.sessions.length}개 (제출 ${data.submittedCount}개)`;
   ['listCard', 'tokenCard'].forEach(id => $(id).style.display = '');
   $('showToken').onclick = () => { $('token').textContent = u.token; };
-  $('rows').innerHTML = data.sessions.length === 0 ? '<tr><td colspan="11" class="muted">아직 세션이 없습니다. 홈에서 문제를 풀어 보세요.</td></tr>'
+  $('rows').innerHTML = data.sessions.length === 0 ? '<tr><td colspan="12" class="muted">아직 세션이 없습니다. 홈에서 문제를 풀어 보세요.</td></tr>'
     : data.sessions.slice().reverse().map(s => `<tr><td>${s.sessionId}</td><td>${PB.fmtTime(s.submittedAt || s.startedAt)}</td><td>${PB.esc(s.problemTitle)}</td>
-      <td><code>${PB.esc(s.model)}</code> ${PB.dataBadge(s.simulated)}</td><td>${s.status === 'SUBMITTED' ? PB.fmtPct(s.passRate) : PB.statusBadge(s.status)}</td>
+      <td><code>${PB.esc(s.model)}</code> ${PB.dataBadge(s.simulated)}</td><td>${s.score != null ? `<b>${s.score}</b>/100 <span class="muted">${PB.esc(s.scoreGrade)}</span>` : '-'}</td><td>${s.status === 'SUBMITTED' ? PB.fmtPct(s.passRate) : PB.statusBadge(s.status)}</td>
       <td>${PB.fmtNum(s.totalTokens)}</td><td>${PB.fmtUsd(s.costUsd)}</td><td>${PB.fmtDuration(s.durationMs)}</td><td>${s.promptCount}</td>
       <td>${s.status === 'SUBMITTED' ? PB.verifiedBadge(s.verified ? 'SERVER' : 'BROWSER', s.gradeMismatch) : ''}</td>
       <td><a href="/${s.status === 'SUBMITTED' ? 'report' : 'solve'}.html?session=${s.sessionId}">${s.status === 'SUBMITTED' ? '리포트' : '이어서 풀기'}</a></td></tr>`).join('');

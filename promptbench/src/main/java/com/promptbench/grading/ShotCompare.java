@@ -48,6 +48,46 @@ public final class ShotCompare {
         return new Review(gone.isEmpty(), text.toString().trim());
     }
 
+    /** 점수용: 구간 이름별 밀도. 본문은 채점과 같이 본문 위·아래 중 큰 값. */
+    public static double zoneDetail(BufferedImage image, String zone) {
+        for (Band band : BANDS) {
+            if (!band.name.equals(zone)) continue;
+            return "본문".equals(zone) ? Math.max(detail(image, 0.24, 0.48), detail(image, 0.48, 0.82))
+                    : detail(image, band.from, band.to);
+        }
+        throw new IllegalArgumentException("없는 구간: " + zone);
+    }
+
+    /**
+     * 유사도용 밀도: detail 과 같지만 가로 16칸 묶음 안에 색(채널당 3비트)이 7가지 이상 섞이면 사진으로 보고 세지 않는다.
+     */
+    static double textDensity(BufferedImage image, double from, double to) {
+        int y0 = Math.max(0, (int) (image.getHeight() * from));
+        int y1 = Math.min(image.getHeight() - 1, (int) (image.getHeight() * to));
+        if (y1 <= y0) return 0;
+        int stepX = Math.max(1, image.getWidth() / 400);
+        int stepY = Math.max(1, (y1 - y0) / 24);
+        int window = 16;
+        int n = 0;
+        int hits = 0;
+        for (int y = y0; y < y1; y += stepY) {
+            for (int x0 = 0; x0 + stepX * window < image.getWidth(); x0 += stepX * window) {
+                java.util.Set<Integer> colors = new java.util.HashSet<>();
+                int wHits = 0;
+                for (int k = 0; k < window; k++) {
+                    int x = x0 + k * stepX;
+                    int rgb = image.getRGB(x, y);
+                    colors.add(((rgb >> 21) & 7) << 6 | ((rgb >> 13) & 7) << 3 | ((rgb >> 5) & 7));
+                    if (Math.abs(lum(rgb) - lum(image.getRGB(x + stepX, y))) > 24) wHits++;
+                }
+                if (colors.size() >= 7) continue;
+                hits += wHits;
+                n += window;
+            }
+        }
+        return n == 0 ? 0 : (hits * 100.0) / n;
+    }
+
     /** 이웃 픽셀 차이. 글자와 색 경계가 많을수록 크다. */
     static double detail(BufferedImage image, double from, double to) {
         int y0 = Math.max(0, (int) (image.getHeight() * from));

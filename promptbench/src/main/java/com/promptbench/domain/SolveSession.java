@@ -134,7 +134,7 @@ public class SolveSession {
     public boolean isCoachSimulated() { return Boolean.TRUE.equals(coachSimulated); }
     public void setCoachSimulated(Boolean v) { this.coachSimulated = v; }
 
-    /** 리더보드·내 기록에서 뺀 세션(테스트·옛 채점·시연 리허설 등). 행은 지우지 않는다. */
+    /** 내 기록·최근 목록에서 뺀 세션(테스트·옛 채점·시연 리허설 등). 행은 지우지 않는다. */
     private Boolean excluded;
     private String excludedReason;
     /** 실제 AI 호출이 실패해 모의 답변으로 대신한 메시지가 하나라도 있는 세션. */
@@ -146,4 +146,17 @@ public class SolveSession {
     public void setExcludedReason(String v) { this.excludedReason = v; }
     public boolean isMockFallback() { return Boolean.TRUE.equals(mockFallback); }
     public void setMockFallback(Boolean v) { this.mockFallback = v; }
+
+    /** 사이트 과제 점수(100점)와 버전·세부 항목(JSON). */
+    private Double score;
+    private String scoreVersion;
+    @Column(length = 8000)
+    private String scoreJson;
+
+    public Double getScore() { return score; }
+    public void setScore(Double v) { this.score = v; }
+    public String getScoreVersion() { return scoreVersion; }
+    public void setScoreVersion(String v) { this.scoreVersion = v; }
+    public String getScoreJson() { return scoreJson; }
+    public void setScoreJson(String v) { this.scoreJson = v; }
 }

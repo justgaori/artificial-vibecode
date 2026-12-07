@@ -9,12 +9,16 @@
 <body>
 <header class="top">
   <a class="brand" href="/">PromptBench</a>
-  <nav><a href="/">홈</a><a href="/leaderboard.html">리더보드</a><a href="/history.html">내 기록</a></nav>
+  <nav><a href="/">홈</a><a href="/history.html">내 기록</a></nav>
 </header>
 <main>
   <div class="card">
     <h1 id="title">결과 리포트</h1>
     <div class="muted" id="meta"></div>
+  </div>
+  <div class="card" id="scoreCard" style="display:none">
+    <h2>점수</h2>
+    <div id="score"></div>
   </div>
   <div class="card">
     <div class="stats" id="stats"></div>
@@ -76,20 +80,28 @@ async function loadRecommendations(id) {
   catch (e) { $('title').textContent = '리포트를 불러오지 못했습니다'; $('meta').textContent = e.message; return; }
   const s = r.session;
   if (s.status !== 'SUBMITTED') { location.href = `/solve.html?session=${id}`; return; }
-  $('title').innerHTML = `${PB.esc(s.problemTitle)} — ${PB.esc(s.nickname)} ${PB.dataBadge(s.simulated)} ${PB.verifiedBadge(s.gradingSource, s.gradeMismatch)}${s.mockFallback ? ' <span class="badge mock">모의 응답 포함</span>' : ''}${s.excluded ? ' <span class="badge pending">리더보드 제외</span>' : ''}`;
+  $('title').innerHTML = `${PB.esc(s.problemTitle)} — ${PB.esc(s.nickname)} ${PB.dataBadge(s.simulated)} ${PB.verifiedBadge(s.gradingSource, s.gradeMismatch)}${s.mockFallback ? ' <span class="badge mock">모의 응답 포함</span>' : ''}${s.excluded ? ' <span class="badge pending">기록 제외</span>' : ''}`;
   const answered = [...new Set((r.timeline || []).filter(p => !p.simulated && p.model && p.model !== s.model).map(p => p.model))];
   $('meta').innerHTML = `세션 #${s.id} · 모델 <code>${PB.esc(s.model)}</code>${answered.length ? ` (실제 응답: <code>${PB.esc(answered.join(', '))}</code> — 대체 모델)` : ''} · 시작 ${PB.fmtTime(s.startedAt)} · 제출 ${PB.fmtTime(s.submittedAt)}
-    ${s.reasoningEffort ? '· 추론 ' + PB.esc(s.reasoningEffort) : ''} · <a href="/leaderboard.html?problem=${s.problemId}">이 문제 리더보드</a>${s.shareReplay ? ` · <a href="/replay.html?session=${s.id}">프롬프트 리플레이</a>` : ''}`;
+    ${s.reasoningEffort ? '· 추론 ' + PB.esc(s.reasoningEffort) : ''}${s.shareReplay ? ` · <a href="/replay.html?session=${s.id}">프롬프트 리플레이</a>` : ''}`;
   const tag = s.simulated ? ' <span class="badge mock">모의</span>' : '';
   const stat = (k, v, extra = '') => `<div class="stat"><div class="k">${k}</div><div class="v">${v}</div>${extra ? `<div class="k">${extra}</div>` : ''}</div>`;
   $('stats').innerHTML =
-    stat('통과율', PB.fmtPct(s.passRate), `${s.passedCount}/${s.totalCount} 테스트`) +
+    (r.score ? stat('점수', r.score.total + ' / 100', PB.esc(r.score.grade)) : '') +
+    stat('화면 통과율', PB.fmtPct(s.passRate), `${s.passedCount}/${s.totalCount} 화면`) +
     stat('소요 시간', PB.fmtDuration(s.durationMs), `${(s.durationMs / 1000).toFixed(1)}초`) +
     stat('총 토큰' + tag, PB.fmtNum(s.totalTokens), `입력 ${PB.fmtNum(s.promptTokens)} / 출력 ${PB.fmtNum(s.completionTokens)}`) +
     stat('비용 (단가표 기준 추정)' + tag, PB.fmtUsd(s.costUsd), r.priceRegistered ? '' : '단가 미등록') +
     stat('프롬프트 수', s.promptCount) +
-    stat('리더보드 순위', r.leaderboardRank ? r.leaderboardRank + '위' : '-', r.leaderboardRank ? '토큰이 적은 순' : '100% 통과 시 집계') +
     stat('붙여넣기 감지', s.pasteCount + '회', `${PB.fmtNum(s.pastedChars)}자`);
+  if (r.score) {
+    const sc = r.score;
+    const cls = sc.total >= 90 ? 'ok' : sc.total >= 70 ? 'pending' : 'bad';
+    $('scoreCard').style.display = '';
+    $('score').innerHTML = `<p style="font-size:28px;margin:4px 0"><b>${sc.total}</b> / 100 <span class="badge ${cls}">${PB.esc(sc.grade)}</span> <span class="muted" style="font-size:13px">${PB.esc(sc.version)} · 90점 이상 후보 우수, 70점 이상 통과, 그 아래 보완 필요</span></p>
+      <table><thead><tr><th>항목</th><th>점수</th><th>이유</th></tr></thead><tbody>${sc.parts.map(p => `<tr><td>${PB.esc(p.name)}</td><td>${p.points} / ${p.max}</td><td>${PB.esc(p.reason)}</td></tr>`).join('')}</tbody></table>
+      <p class="muted">토큰 · 프롬프트 수 · 시간 · 비용은 점수에 넣지 않습니다. 아래 측정값으로만 보여 줍니다.</p>`;
+  }
   $('notes').innerHTML = r.notes.map(n => `<li>${PB.esc(n)}</li>`).join('');
   const seenFeedback = new Set();
   const feedback = [];

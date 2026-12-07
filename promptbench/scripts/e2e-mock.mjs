@@ -60,7 +60,7 @@ const sub = await api(`/api/sessions/${s.id}/submit`, { code, outputs: run(code,
 console.log(`제출: 통과 ${sub.passedCount}/${sub.totalCount} (${(sub.passRate * 100).toFixed(1)}%), 소요 ${(sub.durationMs / 1000).toFixed(2)}초, 채점 ${sub.gradingSource} (브라우저 미리보기 ${sub.browserPassedCount}/${sub.totalCount}, 불일치 ${sub.gradeMismatchCount})`);
 
 const r = await api(`/api/sessions/${s.id}/report`);
-console.log(`리포트[${r.dataLabel}]: 총 토큰 ${r.session.totalTokens} (입력 ${r.session.promptTokens} / 출력 ${r.session.completionTokens}), 비용 $${r.session.costUsd.toFixed(8)}, 프롬프트 ${r.session.promptCount}회, 효율 점수 ${r.session.efficiencyScore}, 순위 ${r.leaderboardRank ?? '-'}`);
+console.log(`리포트[${r.dataLabel}]: 총 토큰 ${r.session.totalTokens} (입력 ${r.session.promptTokens} / 출력 ${r.session.completionTokens}), 비용 $${r.session.costUsd.toFixed(8)}, 프롬프트 ${r.session.promptCount}회, 효율 점수 ${r.session.efficiencyScore}, 점수 ${r.score ? r.score.total + '/100' : '-'}`);
 const e = r.efficiency;
 console.log(`효율 점수 분해: f(토큰)=${e.tokenFactor} f(시간)=${e.timeFactor} f(비용)=${e.costFactor} f(프롬프트)=${e.promptFactor} → ${e.score} (기준: 토큰 ${e.baselines.tokens}, 시간 ${e.baselines.durationMs / 60000}분, 비용 $${e.baselines.costUsd}, 프롬프트 ${e.baselines.prompts})`);
 
@@ -84,10 +84,6 @@ console.log(`조작 제출: 브라우저 주장 ${sub3.browserPassedCount}/${sub
 const dupGuest = await raw('/api/sessions', { problemId: gen.problem.id, nickname: reg.data.nickname });
 console.log(`게스트가 등록 닉네임 사용 → ${dupGuest.status}`);
 TOKEN = saved;
-
-const lb = await api(`/api/leaderboard?problemId=${gen.problem.id}`);
-console.log('리더보드:');
-for (const e of lb.entries) console.log(`  ${e.rank ?? '-'}위 ${e.nickname}${e.registered ? '' : '(게스트)'} | 효율 ${e.efficiencyScore} | 통과율 ${(e.passRate * 100).toFixed(0)}% | 토큰 ${e.totalTokens} | ${(e.durationMs / 1000).toFixed(2)}초 | ${e.verified ? '서버 검증' : '검증 안 됨'}${e.gradeMismatch ? '·불일치' : ''} | ${e.simulated ? '모의' : '실측'}`);
 
 const h = await api('/api/users/me/history');
 console.log(`내 기록: ${h.user.nickname} | 세션 ${h.sessions.length}개 (제출 ${h.submittedCount})`);

@@ -37,18 +37,17 @@ class DemoBundleIntegrationTest {
     }
 
     @Test
-    void 샘플_데이터를_넣으면_리더보드와_내_기록이_채워지고_두번째는_중복되지_않는다() throws Exception {
+    void 샘플_데이터를_넣으면_내_기록이_채워지고_두번째는_중복되지_않는다() throws Exception {
         String reg = mvc.perform(post("/api/users").contentType(MediaType.APPLICATION_JSON)
                 .content(om.writeValueAsString(Map.of("nickname", "발표자")))).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
         String token = om.readTree(reg).path("token").asText();
         JsonNode r = json(post("/api/demo/seed").header(UserService.TOKEN_HEADER, token));
         assertThat(r.path("sessionsAdded").asInt()).isEqualTo(9);
         long pid = r.path("problemId").asLong();
-        JsonNode board = json(get("/api/leaderboard").param("problemId", String.valueOf(pid)));
-        assertThat(board.path("entries")).hasSizeGreaterThanOrEqualTo(6);
-        assertThat(board.path("entries").get(0).path("nickname").asText()).startsWith("샘플-");
-        assertThat(board.path("entries").get(0).path("simulated").asBoolean()).isTrue();
-        assertThat(board.path("problem").path("title").asText()).startsWith("[샘플]");
+        JsonNode h = json(get("/api/users/me/history").header(UserService.TOKEN_HEADER, token));
+        assertThat(h.path("sessions").size()).isGreaterThanOrEqualTo(3);
+        assertThat(h.path("sessions").get(0).path("problemTitle").asText()).startsWith("[샘플]");
+        assertThat(h.path("sessions").get(0).path("simulated").asBoolean()).isTrue();
         JsonNode again = json(post("/api/demo/seed").header(UserService.TOKEN_HEADER, token));
         assertThat(again.path("sessionsAdded").asInt()).isZero();
     }

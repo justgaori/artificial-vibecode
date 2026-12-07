@@ -79,14 +79,10 @@ public final class Dtos {
     public record ChatResponse(PromptView prompt, SessionView session) {}
 
     public record Report(SessionView session, ProblemView problem, List<PromptView> timeline, JsonNode testResults,
-                         String code, int baselineTokens, boolean priceRegistered, Integer leaderboardRank, String dataLabel,
+                         String code, int baselineTokens, boolean priceRegistered, JsonNode score, String dataLabel,
                          List<String> notes, com.promptbench.service.EfficiencyCalculator.Breakdown efficiency,
                          JsonNode browserResults) {}
 
-    public record LeaderboardEntry(Integer rank, Long sessionId, String nickname, String model, boolean simulated,
-                                   double passRate, int totalTokens, long durationMs, double costUsd, int promptCount,
-                                   double efficiencyScore, boolean shareReplay, boolean verified, boolean gradeMismatch,
-                                   boolean registered, String answeredModel) {}
 
     public record RegisterRequest(String nickname) {}
 
@@ -95,12 +91,13 @@ public final class Dtos {
     public record HistoryItem(Long sessionId, Long problemId, String problemTitle, Difficulty difficulty, String model,
                               boolean simulated, String status, Instant startedAt, Instant submittedAt, long durationMs,
                               int totalTokens, double costUsd, int promptCount, double passRate, double efficiencyScore,
-                              boolean verified, boolean gradeMismatch) {
+                              boolean verified, boolean gradeMismatch, Double score, String scoreGrade) {
         public static HistoryItem of(SolveSession s) {
             return new HistoryItem(s.getId(), s.getProblem().getId(), s.getProblem().getTitle(), s.getProblem().getDifficulty(),
                     s.getModel(), s.isSimulated(), s.getStatus().name(), s.getStartedAt(), s.getSubmittedAt(),
                     s.getDurationMs(), s.getTotalTokens(), s.getCostUsd(), s.getPromptCount(), s.getPassRate(),
-                    s.getEfficiencyScore(), s.isServerVerified(), s.isGradeMismatch());
+                    s.getEfficiencyScore(), s.isServerVerified(), s.isGradeMismatch(), s.getScore(),
+                    s.getScore() == null ? null : com.promptbench.grading.ScoreCalculator.grade(s.getScore()));
         }
     }
 
@@ -114,7 +111,6 @@ public final class Dtos {
     public record History(UserView user, List<HistoryItem> sessions, int submittedCount, List<Trend> trends,
                           List<ModelSummary> byModel) {}
 
-    public record Leaderboard(ProblemSummary problem, List<LeaderboardEntry> entries) {}
 
     public record CoachView(String text, String model, int promptTokens, int completionTokens, double costUsd,
                             boolean simulated) {

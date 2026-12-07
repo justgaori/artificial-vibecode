@@ -47,16 +47,4 @@ class FixesTest {
         assertFalse(g.contains("비밀값"));
     }
 
-    @Test
-    void leaderboardSkipsExcludedMockAndTokenlessSessions() {
-        SolveSession s = new SolveSession();
-        s.setPromptTokens(10);
-        assertTrue(SessionService.onLeaderboard(s));
-        s.setMockFallback(true);
-        assertFalse(SessionService.onLeaderboard(s));
-        s.setMockFallback(null); s.setExcluded(true);
-        assertFalse(SessionService.onLeaderboard(s));
-        SolveSession zero = new SolveSession();
-        assertFalse(SessionService.onLeaderboard(zero));
-    }
 }

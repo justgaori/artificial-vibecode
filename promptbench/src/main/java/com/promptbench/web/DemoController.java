@@ -6,7 +6,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RestController;
 
-/** 시연용 샘플 데이터 넣기 (리더보드·내 기록이 비어 보이지 않게). */
+/** 시연용 샘플 데이터 넣기 (내 기록이 비어 보이지 않게). */
 @RestController
 public class DemoController {
     private final DemoSeedService seed;

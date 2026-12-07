@@ -13,13 +13,13 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * UI/UX 디자인 15점. 제출 HTML/CSS/JSP를 DOM 으로 읽고(StyleEngine) 요소마다 계산된 색·크기·너비로 판단한다. Gemini 없음.
+ * UI/UX 디자인 40점. 제출 HTML/CSS/JSP를 DOM 으로 읽고(StyleEngine) 요소마다 계산된 색·크기·너비로 판단한다. Gemini 없음.
  * 같은 코드면 같은 점수가 나온다. 참고 사이트와의 유사도는 넣지 않는다.
- * 항목당 3점: 글자 대비, 글자 크기, 가로 넘침, 반응형, 색·간격 일관성. 가로 넘침은 브라우저 대신 CSS 너비 규칙으로 본다.
+ * 항목당 8점(반점은 4점): 글자 대비, 글자 크기, 가로 넘침, 반응형, 색·간격 일관성. 가로 넘침은 브라우저 대신 CSS 너비 규칙으로 본다.
  */
 public final class UiUxScore {
-    static final double ITEM = 3;
-    public static final double MAX = 15;
+    static final double ITEM = 8;
+    public static final double MAX = 40;
     private static final int BODY_MIN = 14;
     private static final int ANY_MIN = 12;
     private static final double AA = 4.5;
@@ -182,10 +182,10 @@ public final class UiUxScore {
         boolean spaceOk = spaces.isEmpty() || unique.size() <= 10 || multiples * 1.0 / spaces.size() >= 0.8;
         String pal = "회색이 아닌 고유 색 " + clusters.size() + "가지(비슷한 색은 하나로 묶음, 기준 6가지 이하)";
         String sp = spaces.isEmpty() ? "간격 값 없음" : "간격 값 " + unique.size() + "종류";
-        if (paletteOk && spaceOk) return item("색·간격 일관성", 3, pal + ", " + sp + "로 일정합니다.");
+        if (paletteOk && spaceOk) return item("색·간격 일관성", ITEM, pal + ", " + sp + "로 일정합니다.");
         if (paletteOk || spaceOk) {
             String bad = !paletteOk ? pal + "라 색이 많습니다" : sp + "라 간격이 흩어져 있습니다";
-            return item("색·간격 일관성", 1.5, bad + ". 다른 한쪽은 기준을 충족합니다.");
+            return item("색·간격 일관성", ITEM / 2, bad + ". 다른 한쪽은 기준을 충족합니다.");
         }
         return item("색·간격 일관성", 0, pal + "라 색이 많고, " + sp + "라 간격도 흩어져 있습니다.");
     }

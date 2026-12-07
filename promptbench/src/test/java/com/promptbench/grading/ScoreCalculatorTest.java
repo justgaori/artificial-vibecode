@@ -47,11 +47,12 @@ class ScoreCalculatorTest {
         var r = ScoreCalculator.score(six(full(), true), GOOD_HTML, GOOD_CSS);
         assertEquals(100.0, r.total());
         assertEquals("후보 우수", r.grade());
-        assertEquals("SCORE2", r.version());
+        assertEquals("SCORE3", r.version());
         assertEquals(3, r.parts().size());
-        assertEquals(60.0, r.parts().get(0).points());
-        assertEquals(25.0, r.parts().get(1).points());
-        assertEquals(15.0, r.parts().get(2).points());
+        assertEquals(40.0, r.parts().get(0).points());
+        assertEquals(20.0, r.parts().get(1).points());
+        assertEquals(40.0, r.parts().get(2).points());
+        r.parts().get(2).items().forEach(i -> assertEquals(8.0, i.max()));
         assertEquals(5, r.parts().get(2).items().size());
     }
 
@@ -71,7 +72,7 @@ class ScoreCalculatorTest {
         BufferedImage img = full();
         var screens = List.of(new ScoreCalculator.Screen("home", true, img), new ScoreCalculator.Screen("list", true, img),
                 new ScoreCalculator.Screen("detail", false, img));
-        assertEquals(40.0, ScoreCalculator.screenPart(screens).points());
+        assertEquals(26.7, ScoreCalculator.screenPart(screens).points());
         assertTrue(ScoreCalculator.screenPart(screens).reason().contains("detail(3번)"));
     }
 
@@ -82,7 +83,7 @@ class ScoreCalculatorTest {
         assertEquals(1, ScoreCalculator.zoneCredit(0.9));
         BufferedImage img = blank();
         text(img, 0, 0.82);
-        assertEquals(20.0, ScoreCalculator.zonePart(six(img, true)).points());
+        assertEquals(16.0, ScoreCalculator.zonePart(six(img, true)).points());
         assertTrue(ScoreCalculator.zonePart(six(img, true)).reason().contains("바닥 없음 6화면"));
     }
 

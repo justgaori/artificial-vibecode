@@ -56,7 +56,7 @@ function writeFix(text) {
   const bands = ['머리글', '메뉴', '본문 위', '본문', '바닥'].filter(name => text.includes(name));
   const where = bands.length ? bands.join(', ') : '비어 있는 구간';
   const prompt = `HTML, CSS, JSP 세 파일로 만들어 줘. 자바스크립트 함수로 감싸지 마. 참고 사이트처럼 다음 구역을 한 화면 안에 채워 줘: ${where}. header, nav, main, footer 를 쓰고, page 가 home, list, detail 일 때로 내용을 가른다. 로고, 메뉴 이름, 상품 사진 자리, 가격, 안내 문구를 넣고 빈 여백을 남기지 마.`;
-  return `<br><b>이렇게 쓰세요.</b> ${PB.esc(prompt)}<br><b>모델.</b> gemini-3.5-flash-lite 를 쓰세요. 2026-12-07 실측 7회에서 gemini-3.8-flash 는 오류·지연으로 한 번도 직접 답하지 못했습니다. 4회는 gemini-3.5-flash-lite 가 대신 답했고(응답까지 19~94초), 3회는 모의 응답으로 대체됐습니다.`;
+  return `<br><b>이렇게 쓰세요.</b> ${PB.esc(prompt)}<br><b>모델.</b> gemini-3.5-flash-lite 를 쓰세요.`;
 }
 const KIND = { MODEL: ['pending','모델'], FEATURE: ['pending','기능'], HABIT: ['pending','습관'], GOOD: ['ok','좋음'], SITE: ['pending','사이트'] };
 async function loadRecommendations(id) {

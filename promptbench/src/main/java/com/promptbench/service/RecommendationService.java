@@ -196,13 +196,13 @@ public class RecommendationService {
         int links = countTag(lower, "<a ");
         int gaps = 0;
         if (!header) { gaps++; items.add(new Item("SITE_HEADER", Kind.SITE, "머리글이 없습니다",
-                "쇼핑몰·포털·블로그는 첫 화면에 서비스 이름이 있는 머리글이 있습니다. 이번 실행 화면에는 header 가 없습니다. 이렇게 쓰세요: \"맨 위에 가게 이름이 있는 머리글을 높이 120px 로 만들고, 오른쪽에 주문하기 버튼을 넣어 줘.\" 모델은 gemini-3.5-flash-lite 를 권합니다(2026-12-07 실측 7회에서 gemini-3.8-flash 는 한 번도 직접 답하지 못했고, 4회는 gemini-3.5-flash-lite 가 대신 답했습니다).", "gemini-3.5-flash-lite")); }
+                "쇼핑몰·포털·블로그는 첫 화면에 서비스 이름이 있는 머리글이 있습니다. 이번 실행 화면에는 header 가 없습니다. 이렇게 쓰세요: \"맨 위에 가게 이름이 있는 머리글을 높이 120px 로 만들고, 오른쪽에 주문하기 버튼을 넣어 줘.\" 모델은 gemini-3.5-flash-lite 를 권합니다.", "gemini-3.5-flash-lite")); }
         if (!nav && links < 2) { gaps++; items.add(new Item("SITE_NAV", Kind.SITE, "페이지를 옮길 메뉴가 없습니다",
-                "실제 사이트는 메뉴나 링크로 다른 페이지로 갑니다. 이번 화면에는 nav 가 없고 링크도 " + links + "개입니다. 이렇게 쓰세요: \"홈, 메뉴, 상세로 가는 링크를 가로 막대에 넣어 줘.\" 모델은 gemini-3.5-flash-lite 를 권합니다(2026-12-07 실측 7회에서 gemini-3.8-flash 는 한 번도 직접 답하지 못했고, 4회는 gemini-3.5-flash-lite 가 대신 답했습니다).", "gemini-3.5-flash-lite")); }
+                "실제 사이트는 메뉴나 링크로 다른 페이지로 갑니다. 이번 화면에는 nav 가 없고 링크도 " + links + "개입니다. 이렇게 쓰세요: \"홈, 메뉴, 상세로 가는 링크를 가로 막대에 넣어 줘.\" 모델은 gemini-3.5-flash-lite 를 권합니다.", "gemini-3.5-flash-lite")); }
         if (buttons == 0) { gaps++; items.add(new Item("SITE_BUTTON", Kind.SITE, "누를 수 있는 버튼이 없습니다",
-                "주문, 검색, 다음 단계처럼 방문자 행동이 버튼으로 보입니다. 이번 화면의 button 은 0개입니다. 이렇게 쓰세요: \"메뉴 카드마다 담기 버튼을 넣고, 머리글에 주문하기 버튼을 만들어 줘.\" 모델은 gemini-3.5-flash-lite 를 권합니다(2026-12-07 실측 7회에서 gemini-3.8-flash 는 한 번도 직접 답하지 못했고, 4회는 gemini-3.5-flash-lite 가 대신 답했습니다).", "gemini-3.5-flash-lite")); }
+                "주문, 검색, 다음 단계처럼 방문자 행동이 버튼으로 보입니다. 이번 화면의 button 은 0개입니다. 이렇게 쓰세요: \"메뉴 카드마다 담기 버튼을 넣고, 머리글에 주문하기 버튼을 만들어 줘.\" 모델은 gemini-3.5-flash-lite 를 권합니다.", "gemini-3.5-flash-lite")); }
         if (!footer) { gaps++; items.add(new Item("SITE_FOOTER", Kind.SITE, "푸터가 없습니다",
-                "운영 중인 사이트는 아래에 안내·저작 표시가 있습니다. 이번 화면에는 footer 가 없습니다. 이렇게 쓰세요: \"바닥에는 가게 이름, 고객센터, 약관을 세 칸으로 넣어 줘.\" 모델은 gemini-3.5-flash-lite 를 권합니다(2026-12-07 실측 7회에서 gemini-3.8-flash 는 한 번도 직접 답하지 못했고, 4회는 gemini-3.5-flash-lite 가 대신 답했습니다).", "gemini-3.5-flash-lite")); }
+                "운영 중인 사이트는 아래에 안내·저작 표시가 있습니다. 이번 화면에는 footer 가 없습니다. 이렇게 쓰세요: \"바닥에는 가게 이름, 고객센터, 약관을 세 칸으로 넣어 줘.\" 모델은 gemini-3.5-flash-lite 를 권합니다.", "gemini-3.5-flash-lite")); }
         if (visible.contains("undefined") || visible.contains("NaN")) {
             gaps++;
             items.add(new Item("SITE_BROKEN", Kind.SITE, "화면에 깨진 값이 보입니다",

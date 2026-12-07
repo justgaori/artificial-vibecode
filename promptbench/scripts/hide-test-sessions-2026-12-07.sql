@@ -31,3 +31,9 @@ UPDATE SOLVE_SESSION SET EXCLUDED = TRUE, EXCLUDED_REASON = '형식 점검·일�
 -- 2026-12-07 점수(SCORE3) 형식 점검 1185-1197 + 일관성 점검 1198-1206 (Gemini 호출 없음)
 UPDATE SOLVE_SESSION SET EXCLUDED = TRUE, EXCLUDED_REASON = '형식 점검·일관성 점검 세션(SCORE3, Gemini 없음)'
   WHERE ID BETWEEN 1185 AND 1206;
+
+-- 2026-12-07 시연 영상 재녹화 실패 시도(Gemini 503 → 모의 응답으로 대체됨). 성공한 시연 세션 1219는 내 기록에 남김
+UPDATE SOLVE_SESSION SET EXCLUDED = TRUE, EXCLUDED_REASON = '시연 영상 재녹화 실패 시도(Gemini 503, 모의 응답)' WHERE ID IN (1217, 1218);
+
+-- 2026-12-08 재녹화 도중 끊긴 시도(AI 호출 전, 프롬프트 0회)
+UPDATE SOLVE_SESSION SET EXCLUDED = TRUE, EXCLUDED_REASON = '재녹화 도중 끊긴 시도(AI 호출 전)' WHERE ID = 1249;

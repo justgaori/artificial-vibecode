@@ -142,7 +142,7 @@ public class SessionController {
         }
         notes.add("소요 시간 = 제출 시각 − 시작 시각 (일시정지 없음). 앱 밖에서 사용한 AI 는 측정되지 않습니다.");
         notes.add(score != null
-                ? "점수(100점) = 화면 통과 60 + 구간 완성도 25 + 참고 배치 유사도 15. 서버 재채점 스크린샷으로만 계산하며, 토큰·프롬프트 수·시간은 점수에 넣지 않고 측정값으로만 보여 줍니다."
+                ? "점수(100점) = 화면 통과 60 + 구간 완성도 25 + UI/UX 디자인 15. 화면 통과·구간은 서버 재채점 스크린샷으로, UI/UX는 제출 HTML/CSS로 계산합니다. 참고 사이트 화면 비교는 점수에 넣지 않고 아래 비교 표로만 보여 줍니다. 토큰·프롬프트 수·시간은 점수에 넣지 않고 측정값으로만 보여 줍니다."
                 : "이 세션은 사이트 과제가 아니어서 100점 점수를 계산하지 않고, 통과율과 측정값만 보여 줍니다.");
         if (s.getPasteCount() > 0) notes.add("에디터 붙여넣기 " + s.getPasteCount() + "회(" + s.getPastedChars() + "자)가 감지되었습니다. AI 채팅 응답을 붙여넣은 것도 포함됩니다.");
         return new Report(SessionView.of(s), ProblemController.view(problems, sessions, p), timeline, results,

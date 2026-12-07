@@ -27,11 +27,13 @@ public final class ScoreCalculator {
     }
     public record Result(String version, double total, String grade, List<Part> parts) {}
 
-    public static Result score(List<Screen> screens, String html, String css) {
+    public static Result score(List<Screen> screens, String html, String css) { return score(screens, html, css, ""); }
+
+    public static Result score(List<Screen> screens, String html, String css, String jsp) {
         List<Part> parts = new ArrayList<>();
         parts.add(screenPart(screens));
         parts.add(zonePart(screens));
-        parts.add(UiUxScore.part(html, css));
+        parts.add(UiUxScore.part(html, css, jsp));
         double total = round1(parts.stream().mapToDouble(Part::points).sum());
         return new Result(VERSION, total, grade(total), parts);
     }

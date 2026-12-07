@@ -390,15 +390,16 @@ public class SessionService {
             screens.add(new com.promptbench.grading.ScoreCalculator.Screen(page, r.path("passed").asBoolean(),
                     readPng(dir.resolve(name + r.path("index").asInt() + ".png"))));
         }
-        String html = "", css = "";
+        String html = "", css = "", jsp = "";
         try {
             if (com.promptbench.grading.PageBundle.isBundle(s.getCode())) {
                 JsonNode files = mapper.readTree(s.getCode());
                 html = files.path("html").asText("");
                 css = files.path("css").asText("");
+                jsp = files.path("jsp").asText("");
             }
         } catch (Exception ignored) { /* 묶음을 못 읽으면 UI/UX 는 빈 페이지로 채점된다. */ }
-        var result = com.promptbench.grading.ScoreCalculator.score(screens, html, css);
+        var result = com.promptbench.grading.ScoreCalculator.score(screens, html, css, jsp);
         s.setScore(result.total());
         s.setScoreVersion(result.version());
         try {
